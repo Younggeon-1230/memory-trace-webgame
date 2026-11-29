@@ -2,7 +2,7 @@
 
 ## 먼저 읽을 문서
 - `docs/project_context.md` — 게임 규칙, 사건 3개, 검증기, DB 결정사항 (기준 문서)
-- `docs/api_spec.md` — REST API 명세 (v0.4에서 모두 확정)
+- `docs/api_spec.md` — REST API 명세 (v0.5, `[제안]` 항목 없이 모두 확정)
 - `docs/01_schema.sql`, `docs/02_sample.sql` — DB 스키마와 샘플 데이터 (DB 이름 `metamong_case`)
 - 문서와 코드가 다르면 임의로 고치지 말고 먼저 알려 줄 것
 

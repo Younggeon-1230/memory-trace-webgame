@@ -2,7 +2,7 @@
 
 > 작성 2026-11-28, 검토 의견과 결정 사항 반영(v3).
 > 구현은 11장 순서로 진행합니다. 남은 미결정 항목은 12.1에 있습니다.
-> 기준: `docs/project_context.md`, `docs/api_spec.md`(v0.2), `docs/01_schema.sql`, `docs/02_sample.sql`
+> 기준: `docs/project_context.md`, `docs/api_spec.md`(v0.5), `docs/01_schema.sql`, `docs/02_sample.sql`
 > 계약: `frontendWork/src/api/types.ts`, `http.ts`, `mock/server.ts`. **목표는 `VITE_USE_MOCK=false`로 바꾸기만 하면 프론트가 동작하는 것**입니다.
 > 본문의 `[D번호]`는 [12장](#12-결정-항목)을 가리킵니다. 12.1은 **미결정**, 12.2는 **확정**입니다. 미결정 부분의 본문 서술은 "가정"일 뿐 확정이 아닙니다.
 
@@ -1157,4 +1157,4 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 api_spec 3장의 "필드별 공개 규칙"도 확정입니다(4.7·4.15).
 
-참고: project_context의 저장소 경로 `C:\PokeWebgame\`는 현재 경로와 다릅니다. `docs/erd_final.png`에는 `validation_status`가 아직 없으므로 DB 설계서 제출 전에 다시 내보내야 합니다.
+참고: project_context의 저장소 경로 `C:\PokeWebgame\`는 현재 경로와 다릅니다.
