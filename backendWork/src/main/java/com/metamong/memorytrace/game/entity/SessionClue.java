@@ -39,4 +39,12 @@ public class SessionClue {
 
     @Column(name = "collected_at", nullable = false)
     private LocalDateTime collectedAt;
+
+    public static SessionClue collected(PlaySession session, Clue clue, LocalDateTime collectedAt) {
+        SessionClue sessionClue = new SessionClue();
+        sessionClue.session = session;
+        sessionClue.clue = clue;
+        sessionClue.collectedAt = collectedAt;
+        return sessionClue;
+    }
 }

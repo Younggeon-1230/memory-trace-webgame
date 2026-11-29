@@ -70,4 +70,39 @@ public class SessionAction {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    /** 처리한 요청(SUCCESS·FAIL). 서버가 만드는 INFER 행의 생성 메서드는 2-2에서 추가한다. */
+    public static SessionAction accepted(PlaySession session, ActionType actionType, Clue clue,
+                                         CaseSuspect caseSuspect, ActionResult result, int scoreDelta,
+                                         String dedupKey, String requestId, LocalDateTime createdAt) {
+        if (actionType == ActionType.INFER || result == ActionResult.REJECTED || dedupKey == null) {
+            throw new IllegalArgumentException("처리한 요청의 행동 기록이 아닙니다.");
+        }
+        return of(session, actionType, clue, caseSuspect, result, scoreDelta, dedupKey, requestId, createdAt);
+    }
+
+    /** 거절한 요청. dedup_key가 없고 감점도 없다 (ck_action_rejected). */
+    public static SessionAction rejected(PlaySession session, ActionType actionType, Clue clue,
+                                         CaseSuspect caseSuspect, String requestId, LocalDateTime createdAt) {
+        if (actionType == ActionType.INFER) {
+            throw new IllegalArgumentException("INFER는 클라이언트 요청이 아닙니다.");
+        }
+        return of(session, actionType, clue, caseSuspect, ActionResult.REJECTED, 0, null, requestId, createdAt);
+    }
+
+    private static SessionAction of(PlaySession session, ActionType actionType, Clue clue,
+                                    CaseSuspect caseSuspect, ActionResult result, int scoreDelta,
+                                    String dedupKey, String requestId, LocalDateTime createdAt) {
+        SessionAction action = new SessionAction();
+        action.session = session;
+        action.actionType = actionType;
+        action.clue = clue;
+        action.caseSuspect = caseSuspect;
+        action.result = result;
+        action.scoreDelta = scoreDelta;
+        action.dedupKey = dedupKey;
+        action.requestId = requestId;
+        action.createdAt = createdAt;
+        return action;
+    }
 }

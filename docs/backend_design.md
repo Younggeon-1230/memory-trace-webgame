@@ -461,7 +461,9 @@ GameActionController                       (트랜잭션 없음)
        └─ ActionReplayService (별도 빈)     ← REQUIRES_NEW, 읽기 전용
 ```
 
-- **재생은 항상 행동 트랜잭션이 끝난 뒤 Facade가 호출합니다.** 행동 서비스는 이미 처리된 requestId를 발견하면 아무것도 쓰지 않고 `ActionOutcome`(이미 처리됨)을 반환해 트랜잭션을 마칩니다. 트랜잭션 안에서 `REQUIRES_NEW`를 부르면 잠금을 쥔 채 두 번째 DB 연결을 요구해 연결 풀이 고갈될 수 있기 때문입니다.
+- 행동 서비스의 반환값 `ActionOutcome`은 두 가지입니다. `Completed(ActionResponse)`는 이번에 처리한 결과(REJECTED 포함)로, 응답은 GameState까지 **행동 트랜잭션 안에서** DTO로 완성하며 Facade는 그대로 반환합니다. `AlreadyProcessed`일 때만 재생합니다.
+- `ActionCommand`는 ID만 담고(잠금 전에 세션 엔티티를 읽지 않음), 행동 종류별 대상 조합(6.6의 비교 표)을 생성 시점에 강제합니다. `INFER`는 명령이 될 수 없습니다.
+- **재생은 항상 행동 트랜잭션이 끝난 뒤 Facade가 호출합니다.** 행동 서비스는 이미 처리된 requestId를 발견하면 아무것도 쓰지 않고 `AlreadyProcessed`를 반환해 트랜잭션을 마칩니다. 트랜잭션 안에서 `REQUIRES_NEW`를 부르면 잠금을 쥔 채 두 번째 DB 연결을 요구해 연결 풀이 고갈될 수 있기 때문입니다.
 - `ActionReplayService`는 **별도 빈**이어야 합니다. 같은 클래스 안에서 호출하면 스프링 프록시를 거치지 않아 `@Transactional`이 적용되지 않습니다. 독립 트랜잭션임은 T21로 증명합니다.
 - Controller와 Facade에는 `@Transactional`을 붙이지 않습니다.
 
@@ -535,6 +537,7 @@ GameActionController                       (트랜잭션 없음)
 DB에 응답 저장 컬럼이 없으므로 **`session_action` 행과 그 이전 이력으로 재구성**합니다. 같은 세션의 쓰기는 잠금으로 직렬화되므로 세션 안의 `action_id` 순서가 곧 처리 순서입니다.
 
 재생은 `ActionReplayService` 한 곳에서만 하며, 1단계·2-1단계·insert 충돌이 모두 같은 코드를 탑니다. requestId로 행을 다시 읽는 것부터 시작합니다.
+`replay(command)`가 아래의 검사를 하고, 응답은 `reconstruct(action, 경로의 세션)` 한 곳에서 만듭니다. **2-1의 `reconstruct`는 임시 응답입니다**(`result`·`scoreDelta`는 행의 값, 조사 SUCCESS면 `newClueIds=[clue_id]`와 빈 `inferredClueIds`, 고정 문구, 현재 state). 2-3에서 검사 흐름과 Facade의 분기는 두고 `reconstruct`를 아래 표대로 바꾸며, 필요한 조회를 추가합니다.
 
 **반환 전 검사 (순서 고정)**
 
@@ -1061,6 +1064,22 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | 2-3 | 재생 빈과 Facade | T3, T5, T8, T17, T18, T19, T20, T21의 조사 시나리오 |
 | 2-4 | 프론트의 requestId 재사용 확인 (6.11. **프론트 구현 완료** 2026-11-28, 남은 일은 실제 백엔드 확인) | 실제 백엔드로 T34(조사) |
 | 2-5 | 프론트 연결 | CASE 3 현장 5곳 수집, I1 생성, 수첩·용의자 파일 표시 |
+
+**진행 상황 (2026-11-29):** 2-1 완료. Java 17에서 `test` 205개와 `integrationTest` 64개(조사 13개, 조사 동시 요청 12개 포함)가 실패·건너뜀 없이 통과했습니다. T7(조회·조사. 결과·타임라인은 API가 없어 남음), T9·T10·T33-a의 조사 부분을 확인했습니다. T19의 조사 시나리오는 잠금 리포지토리 spy의 래치로 순서를 고정해 먼저 확인했습니다(두 번째 요청의 `session_action` 저장 시도 없음). `play_session`을 읽는 첫 SQL이 join 없는 `FOR UPDATE`인 것도 SQL 로그로 확인합니다. 브라우저 확인은 아직 하지 않았습니다. 추론 단서는 2-2 전까지 생기지 않습니다.
+
+**2-1에서 미룬 항목** (2-3)
+
+- `ActionReplayService.reconstruct` 완성(`TODO(2-3)`): 처음 응답의 `message`, `inferredClueIds`(INFER 이력), 배제의 `rebuttalText`와 REJECTED 사유(이전 행동 이력, 용의자 이름), 지목의 회차 문구와 `bonusAwarded` (6.6). 그 전까지 조사 재생의 `message`는 처음 응답과 다릅니다. 임시 문구 `ActionMessages.ALREADY_PROCESSED`는 이때 없앱니다.
+- 배제·지목의 재생. 해당 API를 만드는 3-3, 3-4에서 확인합니다.
+- insert 충돌 경로(6.8의 흐름 3): Facade에 `DataIntegrityViolationException` 처리를 추가합니다. 그 전까지 서로 다른 세션의 같은 requestId가 동시에 오면 늦은 요청은 **500**입니다(전부 롤백되는 것은 확인함). 테스트 `[2-3에서 400으로 변경] …`(`InvestigationConcurrencyIntegrationTest`)의 기대값을 400 "이미 사용된 requestId입니다."로 바꿉니다.
+
+**2-3에서 추가할 테스트**
+
+- 첫 응답과 같은 의미의 결과 재생(메시지·추론 목록 포함), 첫 응답 유실 후 재전송
+- 배제·지목의 재전송 (3-3, 3-4)
+- insert 충돌 경로: 있으면 재생 또는 400, 재조회에 행이 없으면 원래 예외 (T20), 재생 빈의 독립성 (T21)
+- 5xx·본문 없는 2xx 뒤 프론트가 같은 ID로 재전송 (실제 백엔드로 2-4에서 확인)
+- 조사의 T19 순서 고정 재현은 2-1에서 확인했으므로, 정식 재생의 응답 내용 확인과 배제·지목 시나리오가 남습니다.
 
 ### 단계 3 — 12/7~12/9: 판정·검증기 (1차 개발 마감)
 
