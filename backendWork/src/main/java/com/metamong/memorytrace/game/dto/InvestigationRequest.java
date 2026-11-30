@@ -13,7 +13,7 @@ public record InvestigationRequest(
 
         @NotNull(message = InvestigationRequest.CLUE_ID_MESSAGE)
         @Positive(message = InvestigationRequest.CLUE_ID_MESSAGE)
-        Long clueId) {
+        Long clueId) implements GameActionRequest {
 
     static final String UUID_V4 = "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
     static final String REQUEST_ID_MESSAGE = "requestId가 필요합니다.";

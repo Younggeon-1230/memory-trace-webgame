@@ -43,6 +43,7 @@ Java 17(컴파일 대상. 더 높은 JDK에서는 `release 17`로 빌드), Sprin
 |---|---|---|
 | `spring-boot-starter-web` | implementation | REST 컨트롤러, Jackson JSON, 내장 Tomcat, 배포 시 정적 파일 제공 |
 | `spring-boot-starter-data-jpa` | implementation | 엔티티·리포지토리, 트랜잭션, 비관적 잠금(`FOR UPDATE`) |
+| `spring-boot-starter-aop` | implementation | 게임 행동 로깅 Aspect (6.12). 버전은 Boot BOM이 관리 |
 | `spring-boot-starter-security` | implementation | 세션 인증, BCrypt, 401 처리, 세션 고정 방어 |
 | `spring-boot-starter-validation` | implementation | 요청 DTO 입력 검증 → `VALIDATION_ERROR` |
 | `mysql-connector-j` | runtimeOnly | MySQL JDBC 드라이버 |
@@ -105,7 +106,7 @@ com.metamong.memorytrace
 | `pokemon` | `Pokemon`, `PokemonTrait`, `TraitSourceType`, `PokemonRepository`, `PokemonTraitRepository` |
 | `cases` | `CaseController`, `CaseQueryService`, `CaseSummaryResponse`, `CaseFile`, `ValidationStatus`, `CaseSuspect`, `EvidenceRule`, `Clue`, `CluePrerequisite`, `ClueKind`, `RuleSourceType`, 각 Repository, `validation/`: `CaseValidationGate`, `CaseValidationService`, `CaseValidationResultWriter`, `CaseValidator`, `CaseDefinition`(검증 입력 값 객체), `CaseDefinitionLoader`, `IntegrityChecks`, `LogicChecks`, `ValidationViolation` |
 | `judge` | `ConditionType`, `ExclusionJudge`, `HasTypeJudge`, `NotTypeJudge`, `MaxHeightJudge`, `MaxWeightJudge`, `ShapeIsJudge`, `ColorIsJudge`, `NotTraitJudge`, `JudgeRegistry`, `PokemonProfile` |
-| `game` | `SessionController`, `GameActionController`, `SessionService`, `SessionStartFacade`, `GameActionFacade`, `InvestigationService`, `ExclusionService`, `AccusationService`, `ActionGuard`(공통 검사), `ActionOutcome`(처리 완료 / 이미 처리됨), `ActionReplayService`(별도 빈), `InferenceService`, `ScorePolicy`, `ActionMessages`, `GameStateAssembler`, `ResultService`, `PlaySession`, `SessionClue`, `SessionSuspect`, `SessionAction`, Enum(`SessionStatus`, `Grade`, `SuspectStatus`, `ActionType`, `ActionResult`), 각 Repository, DTO(4장) |
+| `game` | `SessionController`, `GameActionController`, `SessionService`, `SessionStartFacade`, `GameActionFacade`, `logging/`(`LogGameAction`, `GameActionLoggingAspect`), `GameActionRequest`, `InvestigationService`, `ExclusionService`, `AccusationService`, `ActionGuard`(공통 검사), `ActionOutcome`(처리 완료 / 이미 처리됨), `ActionReplayService`(별도 빈), `InferenceService`, `ScorePolicy`, `ActionMessages`, `GameStateAssembler`, `ResultService`, `PlaySession`, `SessionClue`, `SessionSuspect`, `SessionAction`, Enum(`SessionStatus`, `Grade`, `SuspectStatus`, `ActionType`, `ActionResult`), 각 Repository, DTO(4장) |
 | `record` | `MyRecordController`, `MyRecordService`, `MyRecordQueryRepository`, `SessionRecordResponse`, `CaseRecordSummaryResponse`, `ActionLogResponse` |
 
 ### 역할 경계
@@ -663,6 +664,46 @@ project_context의 판정 계산표, mock의 `excludes()`와 일치합니다.
 
 **구현 (2026-11-28):** `GamePage.perform()`이 행동 종류+대상(`INV:단서`, `EXC:단서:용의자`, `ACC:용의자`)을 key로 pending을 관리합니다. 결과를 모르면 "다시 보내기"(같은 requestId)와 "서버 상태 확인"(GameState 재조회 후 pending 삭제)을 보여 주고, 다른 행동을 누르면 보내지 않고 먼저 상태를 재조회합니다. `http.ts`는 본문을 읽지 못한 2xx를 `RESPONSE_UNREADABLE` 오류로 던지고, 판단은 `isOutcomeUnknown()`(`api/types.ts`)이 합니다. 가짜 서버로 502 후 재전송(같은 ID), 빈 2xx 후 다른 행동(재조회만), 4xx 후 새 ID, 더블클릭 1회 전송을 확인했습니다. 실제 백엔드와의 확인은 단계 2에서 합니다.
 
+### 6.12 게임 행동 로깅 (AOP, `game/logging`)
+
+게임 행동 로깅은 여러 행동에 똑같이 필요한 **공통 관심사**라서 행동 코드에 넣지 않고 Aspect로 분리합니다. 행동 메서드에는 `@LogGameAction(행동 종류)` 한 줄만 붙입니다. 지금은 `GameActionFacade.investigate`에 붙였고, 3-3 배제와 3-4 지목도 같은 방식입니다(요청 DTO는 `GameActionRequest`를 구현).
+
+**포인트컷** (`@Pointcut` 메서드로 이름을 붙여 재사용)
+
+| 이름 | 식 | 뜻 |
+|---|---|---|
+| `gameServiceLayer()` | `execution(public * com.metamong.memorytrace.game.service..*(..))` | 패키지 범위 |
+| `annotated(logGameAction)` | `@annotation(logGameAction)` | 어노테이션 대상. 값(행동 종류)을 바인딩 |
+| `gameAction(logGameAction)` | `gameServiceLayer() && annotated(logGameAction)` | 로깅 대상 |
+| `replayExecution()` | `execution(public * com.metamong.memorytrace.game.service.ActionReplayService.*(..))` | 재생 여부 확인 |
+
+인증 서비스는 패키지가 다르고 어노테이션도 없어 대상이 아닙니다.
+
+**어드바이스**
+
+| 어드바이스 | 하는 일 | 실제 로그 예 |
+|---|---|---|
+| `@Before` | 요청: 메서드, 사용자, 세션, 행동, 대상, requestId 앞 8자리 | `[GAME][before] investigate user=20 session=8 INVESTIGATE clue=23 req=52f4375c` |
+| `@AfterReturning` | 결과, 점수 변화, 처리/재생 | `[GAME][after] investigate session=8 -> SUCCESS +0 재생` |
+| `@AfterThrowing` | 오류 코드. `ApiException`은 코드(INFO), 그 밖은 예외 클래스 이름(WARN) | `[GAME][error] investigate session=7 -> SESSION_ENDED` |
+| `@Around` | 처리 시간과 한 줄 요약 | `[GAME] session=8 user=20 INVESTIGATE clue=23 -> SUCCESS +0 처리 (39ms)` |
+| `@AfterReturning(replayExecution())` | 재생 서비스가 결과를 돌려주면 이번 행동을 재생으로 표시(로그 없음) | |
+
+**JoinPoint 사용:** `getSignature()`(`MethodSignature`)의 `getName()`으로 메서드 이름, `getParameterNames()`와 `getArgs()`로 `userId`·`sessionId`·요청 DTO를 찾습니다. `@Around`는 `ProceedingJoinPoint.proceed()`로 원래 메서드를 실행합니다. 인자 이름은 컴파일 옵션 `-parameters`(Spring Boot Gradle 플러그인이 추가)에 의존합니다.
+
+재생은 Facade 안에서 같은 스레드로 호출되므로, `@Around`가 만든 스레드별 객체(`ThreadLocal`)에 표시를 남기고 `finally`에서 지웁니다. 로깅 중이 아닐 때의 재생 호출은 아무것도 남기지 않습니다.
+
+**동작을 바꾸지 않는 규칙**
+- `@Around`는 `proceed()`의 반환값을 그대로 돌려주고, 예외는 **같은 객체를 다시 던집니다.** 삼키면 오류 응답이 200이 될 수 있습니다.
+- 로그를 만들다 난 오류는 Aspect 안에서 잡아 경고만 남깁니다. 로깅 때문에 성공한 행동이 500이 되지 않게 합니다.
+
+**남기지 않는 것:** 응답의 `message`·`state`, 예외 문구와 스택, 단서·포켓몬 이름, 판정 규칙(`rule_id`·조건·흔적 사전 문장), 진상·동기·반전, 비밀번호, requestId의 앞 8자리 이후. 통합 테스트는 `[GAME]` 줄이 **허용한 형식에만** 맞는지 검사하고, 로그 전체에 숨길 값이 없는지 확인합니다.
+입력 검증 400(`@Valid`)과 인증 401은 Facade 앞에서 끝나므로 이 로그에 남지 않습니다.
+
+**Facade에 둔 이유:** Facade가 돌려주는 시점은 행동 트랜잭션의 commit, insert 충돌 뒤의 재조회, 재생까지 끝난 뒤입니다. 그래서 클라이언트가 받는 **최종 결과**를 기록합니다. 행동 서비스에 두면 이후 롤백될 시도나, 재생 전의 "이미 처리됨"을 기록하게 됩니다.
+
+**`@Transactional`과의 관계:** `@Transactional`도 스프링의 **프록시 AOP**입니다. 프록시를 거친 호출에만 적용되므로, 같은 클래스 안에서 자기 메서드를 부르면(self-invocation) 적용되지 않습니다. 재생에 `REQUIRES_NEW`를 적용하려고 `ActionReplayService`를 별도 빈으로 두었고(6.1), T21로 확인합니다. `@LogGameAction`도 같은 이유로 **다른 빈에서 호출하는 메서드**(컨트롤러가 부르는 Facade)에 붙여야 동작합니다.
+
 ---
 
 ## 7. 사건 검증기
@@ -1125,6 +1166,13 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - **409 `CASE_UNAVAILABLE` 잠금(1-5까지 화면 미확인이던 항목):** 증거를 선택해 "배제"를 활성화한 상태에서, 다음 조사 요청의 응답만 409로 대신했습니다(서버로 보내지 않음). "배제" 4개·"지목하기"·미수집 지점 4곳이 비활성화되고 하단 안내가 바뀌었으며 "다시 보내기"는 없었습니다. 수집한 지점·"파일"·"브리핑"·흔적 사전은 계속 쓸 수 있었고, 새로고침 뒤 잠금이 풀려 E2를 조사했습니다. 이는 **프론트의 반응** 확인이며, 실제 서버의 409는 통합 테스트(T33-a)로 확인합니다. 배제·지목 요청이 409를 받는 경우는 해당 API가 없어 확인하지 않았습니다.
 - **증빙:** `backendWork/build/reports/case03-2-5-test/`(커밋하지 않음, `gradlew clean`으로 지워짐). D·E·F의 JSON과 화면 일부(흔적 사전, 니드런♀ 파일, 잠금 후)를 대조했습니다. DB는 확인하지 않았습니다.
 
+**진행 상황 (2026-11-30):** 2-6 완료. Java 17에서 `test` 216개와 `integrationTest` 105개가 실패·건너뜀 없이 통과했습니다.
+
+- **구현:** `@LogGameAction`과 `GameActionLoggingAspect`를 만들고 조사에 적용했습니다(6.12). API·DB·프론트는 바꾸지 않았습니다.
+- **이유:** 로깅을 공통 관심사로 분리했습니다. commit·충돌 재조회·재생이 끝난 최종 결과를 남기려고 Facade에 붙였습니다.
+- **확인:** `GameActionLoggingAspectTest` 5개(DB 없음) — 반환값과 예외가 같은 객체, 어드바이스별 형식, 재생 표시(`replay`·`replayIfRecorded`)와 다음 호출에 남지 않음, 예외 문구·requestId 전체 미기록. `GameActionLoggingIntegrationTest` 5개 — 프록시 적용, 성공·REJECTED·재생, 403·400·409의 상태·본문 불변, 허용한 형식의 줄만 남음, 정답·진상·규칙·단서 이름 없음, 인증 API 로그 없음. 기존 통합 테스트 100개(응답 본문·DB 행 비교 포함)가 Aspect를 적용한 채 그대로 통과했습니다. Aspect를 끈 상태와 나란히 비교하는 테스트는 만들지 않았습니다. 로그를 만들다 오류가 나는 경우는 테스트하지 않았습니다.
+- **참고:** insert 충돌 때 Hibernate가 남기는 `Duplicate entry` ERROR 로그에는 requestId 전체가 찍힙니다. Aspect의 로그가 아니며 바꾸지 않았습니다.
+
 ### 단계 3 — 12/7~12/9: 판정·검증기 (1차 개발 마감)
 
 | 순서 | 작업 | 확인 방법 |
@@ -1134,6 +1182,11 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | 3-3 | 배제 + 재생 | 6.9 표대로 성공, T6, T11, 배제의 T3·T5·T17·T19·T33-a |
 | 3-4 | 지목·점수·등급, 결과 API. **지목 연결 전에 6.11 적용 확인** | T1, T4, T12, T16, 지목의 T3·T5·T19·T33-a·T34 |
 | 3-5 | 전체 확인 | 프론트에서 CASE 3 완주 → 결과 → 다시 하기. 지금까지의 테스트 전부 통과 |
+
+**2-6에서 미룬 항목**
+
+- **3-3, 3-4:** 배제·지목의 Facade 메서드에 `@LogGameAction`을 붙이고 요청 DTO가 `GameActionRequest`를 구현합니다. 로깅 통합 테스트의 허용 형식에 두 행동을 추가합니다.
+- **3-4에서 결정:** 지목 로그(`ACCUSE suspect=… -> SUCCESS`)는 그 수사의 정답을 간접적으로 드러냅니다. 수사가 끝난 뒤의 결과이고 서버 로그에만 남지만, 그대로 둘지 결과를 가릴지 정합니다.
 
 ### 단계 4 — 12/10: 기록·테스트 배포 (D21 필요)
 

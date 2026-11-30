@@ -2,6 +2,8 @@ package com.metamong.memorytrace.game.service;
 
 import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
+import com.metamong.memorytrace.game.entity.ActionType;
+import com.metamong.memorytrace.game.logging.LogGameAction;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,6 +20,7 @@ public class GameActionFacade {
     private final InvestigationService investigationService;
     private final ActionReplayService actionReplayService;
 
+    @LogGameAction(ActionType.INVESTIGATE)
     public ActionResponse investigate(Long userId, Long sessionId, InvestigationRequest request) {
         return execute(ActionCommand.investigate(userId, sessionId, request.requestId(), request.clueId()),
                 investigationService::investigate);
