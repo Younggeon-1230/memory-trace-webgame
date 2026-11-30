@@ -101,11 +101,11 @@ com.metamong.memorytrace
 
 | 패키지 | 클래스 |
 |---|---|
-| `common` | `SecurityConfig`, `AuthenticationBeanConfig`, `SecurityErrorWriter`, `OriginCheckFilter`(prod 전용), `OriginProperties`, `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, `ClockConfig`, `JacksonConfig`(날짜 형식), `SpaWebConfig`(10장), `ErrorCode`, `ApiException`와 하위 예외(8장), `GlobalExceptionHandler`, `ErrorResponse`, `PageResponse` |
+| `common` | `SecurityConfig`, `AuthenticationBeanConfig`, `SecurityErrorWriter`, `OriginCheckFilter`(prod 전용), `OriginProperties`, `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, `ClockConfig`, `JacksonConfig`(날짜 형식), `JudgeConfig`(판정기 빈), `SpaWebConfig`(10장), `ErrorCode`, `ApiException`와 하위 예외(8장), `GlobalExceptionHandler`, `ErrorResponse`, `PageResponse` |
 | `auth` | `AuthController`, `AuthService`, `UserRepository`, `User`, `Role`, `UserPrincipal`, `CustomUserDetailsService`, `MaxUtf8Bytes`, `MaxUtf8BytesValidator`, `SignupRequest`, `LoginRequest`, `UserResponse` |
-| `pokemon` | `Pokemon`, `PokemonTrait`, `TraitSourceType`, `PokemonRepository`, `PokemonTraitRepository` |
+| `pokemon` | `Pokemon`, `PokemonTrait`, `TraitSourceType`, `PokemonRepository`, `PokemonTraitRepository`, `PokemonProfileMapper` |
 | `cases` | `CaseController`, `CaseQueryService`, `CaseSummaryResponse`, `CaseFile`, `ValidationStatus`, `CaseSuspect`, `EvidenceRule`, `Clue`, `CluePrerequisite`, `ClueKind`, `RuleSourceType`, 각 Repository, `validation/`: `CaseValidationGate`, `CaseValidationService`, `CaseValidationResultWriter`, `CaseValidator`, `CaseDefinition`(검증 입력 값 객체), `CaseDefinitionLoader`, `IntegrityChecks`, `LogicChecks`, `ValidationViolation` |
-| `judge` | `ConditionType`, `ExclusionJudge`, `HasTypeJudge`, `NotTypeJudge`, `MaxHeightJudge`, `MaxWeightJudge`, `ShapeIsJudge`, `ColorIsJudge`, `NotTraitJudge`, `JudgeRegistry`, `PokemonProfile` |
+| `judge` | `ConditionType`, `ExclusionJudge`, `HasTypeJudge`, `NotTypeJudge`, `MaxHeightJudge`, `MaxWeightJudge`, `ShapeIsJudge`, `ColorIsJudge`, `NotTraitJudge`, `JudgeRegistry`, `PokemonProfile`, `ConditionValues` |
 | `game` | `SessionController`, `GameActionController`, `SessionService`, `SessionStartFacade`, `GameActionFacade`, `logging/`(`LogGameAction`, `GameActionLoggingAspect`), `GameActionRequest`, `InvestigationService`, `ExclusionService`, `AccusationService`, `ActionGuard`(공통 검사), `ActionOutcome`(처리 완료 / 이미 처리됨), `ActionReplayService`(별도 빈), `InferenceService`, `ScorePolicy`, `ActionMessages`, `GameStateAssembler`, `ResultService`, `PlaySession`, `SessionClue`, `SessionSuspect`, `SessionAction`, Enum(`SessionStatus`, `Grade`, `SuspectStatus`, `ActionType`, `ActionResult`), 각 Repository, DTO(4장) |
 | `record` | `MyRecordController`, `MyRecordService`, `MyRecordQueryRepository`, `SessionRecordResponse`, `CaseRecordSummaryResponse`, `ActionLogResponse` |
 
@@ -610,6 +610,11 @@ DB에 응답 저장 컬럼이 없으므로 **`session_action` 행과 그 이전 
 - `PokemonProfile`: 타입 집합, `heightDm`, `weightHg`, shape, color, trait 코드 집합. **정수 dm·hg만** 가지며, trait는 `is_judgment`와 관계없이 전부 담습니다(mock과 동일).
 - `JudgeRegistry`: `ConditionType → Judge` 맵. 시작할 때 7종이 모두 하나씩 등록됐는지 확인하고 아니면 실패.
 - 게임(`ExclusionService`)과 검증기(`LogicChecks`)가 **같은 판정기**를 씁니다.
+- **의존 방향:** `judge`는 JDK만 씁니다. 게임·검증기·`pokemon`(`PokemonProfileMapper`)·`cases` 엔티티(`ConditionType`)·`common.config`가 `judge`를 참조하며 반대 방향은 없습니다(`JudgeDependencyTest`).
+- **등록:** `JudgeRegistry.standard()`가 7종을 만들고, `JudgeConfig`(`common.config`)가 빈으로 등록합니다. `judge`에는 스프링 어노테이션을 두지 않습니다. 중복·누락이면 빈 생성에 실패해 서버가 시작되지 않습니다.
+- **변환:** 엔티티 → `PokemonProfile`은 `PokemonProfileMapper` 한 곳에서만 합니다.
+- **숫자 조건 값:** `MAX_HEIGHT`·`MAX_WEIGHT`는 A8과 같이 **1 이상의 정수 문자열**만 받고, 아니면 `IllegalArgumentException`입니다. mock은 `abc`면 아무도 배제하지 않고 빈 문자열·`0`이면 크기가 0보다 큰 모두를 배제하는데, 서버는 조용히 판정하지 않습니다. 타입·색·체형·특징 이름이 올바른지는 판정기가 보지 않으며 A8(3-2)이 검사합니다.
+- **전략 패턴 + 레지스트리:** 조건마다 클래스를 나눠 따로 시험하고, 호출하는 쪽은 조건 유형만 알면 됩니다. 게임과 검증기가 같은 객체를 써서 공개한 판정 기준과 실제 판정이 갈라질 위험을 줄입니다. 조건 유형을 늘리고 판정기를 빠뜨리면 시작할 때 드러납니다.
 
 | 조건 | 배제 성공(true) | 경계 |
 |---|---|---|
@@ -1187,6 +1192,14 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 - **3-3, 3-4:** 배제·지목의 Facade 메서드에 `@LogGameAction`을 붙이고 요청 DTO가 `GameActionRequest`를 구현합니다. 로깅 통합 테스트의 허용 형식에 두 행동을 추가합니다.
 - **3-4에서 결정:** 지목 로그(`ACCUSE suspect=… -> SUCCESS`)는 그 수사의 정답을 간접적으로 드러냅니다. 수사가 끝난 뒤의 결과이고 서버 로그에만 남지만, 그대로 둘지 결과를 가릴지 정합니다.
+
+**진행 상황 (2026-11-30):** 3-1 완료. Java 17에서 `test` 275개와 `integrationTest` 112개가 실패·건너뜀 없이 통과했습니다.
+
+- **구현:** 판정기 7종, `PokemonProfile`, `JudgeRegistry`, `JudgeConfig`, `PokemonProfileMapper`(6.9)와 `ScorePolicy`의 감점·보너스·최종 점수·등급 계산(6.10). 게임 행동에는 아직 연결하지 않았습니다.
+- **이유:** 게임과 검증기가 함께 쓰는 순수 로직이라 `judge`를 스프링·JPA와 분리했습니다.
+- **확인(`test`):** 9.1의 표 전부(경계 9·10·11, 99·100·101, type2 없음, 빈 특징 목록), 잘못된 숫자 값, 레지스트리의 누락·중복과 시작 실패, 의존 방향, 변환 규칙, 점수·등급(80·79, 보너스를 더해 80, FAILED).
+- **확인(`integrationTest`, `JudgeSampleDataIntegrationTest` 7개):** 테스트 DB의 샘플 데이터로 6.9 표의 배제되는·배제되지 않는 용의자, 정답이 어떤 규칙으로도 배제되지 않음, **모든 규칙을 적용하면 정답만 남음**, 7종이 모두 쓰임. 데이터를 Java에 복사하지 않으려고 통합 테스트로 했습니다.
+- **mock 대조(일회성, 커밋하지 않음):** mock의 `excludes()` 원문과 Java 판정기를 같은 입력으로 실행해, 샘플 84건(포켓몬 12 × 규칙 7)과 경계값 21건이 모두 일치했습니다. mock의 포켓몬·규칙·특징 데이터가 `02_sample.sql`과 같은 것도 확인했습니다. 자동 회귀 테스트는 아닙니다.
 
 ### 단계 4 — 12/10: 기록·테스트 배포 (D21 필요)
 
