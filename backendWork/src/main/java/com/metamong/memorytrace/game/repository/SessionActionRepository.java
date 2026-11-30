@@ -1,6 +1,7 @@
 package com.metamong.memorytrace.game.repository;
 
 import com.metamong.memorytrace.game.entity.SessionAction;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -12,4 +13,7 @@ public interface SessionActionRepository extends JpaRepository<SessionAction, Lo
     Optional<SessionAction> findByRequestId(String requestId);
 
     boolean existsBySessionIdAndDedupKey(Long sessionId, String dedupKey);
+
+    /** 한 세션에서 기준 행 뒤에 남은 행동. 처리한 순서(action_id)로 */
+    List<SessionAction> findBySessionIdAndIdGreaterThanOrderByIdAsc(Long sessionId, Long actionId);
 }

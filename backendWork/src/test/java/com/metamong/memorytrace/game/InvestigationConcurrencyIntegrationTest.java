@@ -2,6 +2,7 @@ package com.metamong.memorytrace.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
@@ -39,6 +40,8 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
     private static final long E4 = 23L;
     /** CASE 3의 추론 단서. 선행 단서는 E2, E4다. */
     private static final long I1 = 25L;
+    private static final String REUSED_BODY = """
+            {"code":"VALIDATION_ERROR","message":"이미 사용된 requestId입니다."}""";
     /** 멈춘 테스트를 끝내기 위한 제한 시간. 순서는 래치로 정한다. */
     private static final long TIMEOUT_SECONDS = 20;
 
@@ -82,8 +85,49 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
             assertThat(reply.status()).isEqualTo(200);
             assertThat(reply.json().get("result").asText()).isEqualTo("SUCCESS");
         });
+        // 한쪽은 처리, 한쪽은 재생이지만 응답이 같다
+        assertThat(replies.get(1).json()).isEqualTo(replies.get(0).json());
         assertThat(collectedCount(sessionId)).isEqualTo(1);
         assertThat(actionCount(sessionId)).isEqualTo(1);
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("T5(조사): 추론이 생기는 같은 requestId 동시 2건: 두 응답이 같고 추론은 1번")
+    void sameInferringRequestAtTheSameTime() throws Exception {
+        User player = newUser("race_replay_infer");
+        long sessionId = startSession(player, CASE3);
+        investigate(player, sessionId, newRequestId(), E2);
+        String requestId = newRequestId();
+
+        List<Reply> replies = together(
+                () -> investigate(player, sessionId, requestId, E4),
+                () -> investigate(player, sessionId, requestId, E4));
+
+        assertThat(replies).allSatisfy(reply -> assertThat(inferredIds(reply)).containsExactly(I1));
+        assertThat(replies.get(1).json()).isEqualTo(replies.get(0).json());
+        assertThat(actionCount(sessionId)).isEqualTo(3);
+        assertInferredOnce(sessionId);
+    }
+
+    /** 어느 지점에서 걸리는지(사전 조회 또는 insert 충돌)는 보장하지 않는다. 결과는 같아야 한다. */
+    @RepeatedTest(5)
+    @DisplayName("T20: 다른 세션에 같은 requestId 동시 전송: 하나는 성공, 하나는 400")
+    void sameRequestIdForTwoSessionsAtTheSameTime() throws Exception {
+        User first = newUser("race_cross_a");
+        User second = newUser("race_cross_b");
+        long firstSession = startSession(first, CASE3);
+        long secondSession = startSession(second, CASE3);
+        String requestId = newRequestId();
+
+        List<Reply> replies = together(
+                () -> investigate(first, firstSession, requestId, E1),
+                () -> investigate(second, secondSession, requestId, E2));
+
+        assertThat(replies).extracting(Reply::status).containsExactlyInAnyOrder(200, 400);
+        assertThat(replies).filteredOn(reply -> reply.status() == 400)
+                .singleElement().extracting(Reply::body).isEqualTo(REUSED_BODY);
+        assertThat(actionCount(firstSession) + actionCount(secondSession)).isEqualTo(1);
+        assertThat(collectedCount(firstSession) + collectedCount(secondSession)).isEqualTo(1);
     }
 
     @RepeatedTest(5)
@@ -171,6 +215,8 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
     void requestCommittedWhileWaitingForTheLockIsFoundAfterTheLock() throws Exception {
         User player = newUser("t19");
         long sessionId = startSession(player, CASE3);
+        investigate(player, sessionId, newRequestId(), E2);
+        clearInvocations(sessionActionRepository);
         String requestId = newRequestId();
         CountDownLatch enteringLock = new CountDownLatch(1);
         doAnswer(invocation -> {
@@ -181,27 +227,31 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
         Reply reply = whileOtherTransactionIsOpen(
                 other -> {
                     lockSession(other, sessionId);
-                    insertCollectedClue(other, sessionId, E1);
-                    insertSuccessAction(other, sessionId, E1, requestId);
+                    insertCollectedClue(other, sessionId, E4);
+                    insertSuccessAction(other, sessionId, E4, requestId);
+                    insertCollectedClue(other, sessionId, I1);
+                    insertInferAction(other, sessionId, I1);
                 },
-                () -> investigate(player, sessionId, requestId, E1),
+                () -> investigate(player, sessionId, requestId, E4),
                 enteringLock);
 
         assertThat(reply.status()).isEqualTo(200);
         assertThat(reply.json().get("result").asText()).isEqualTo("SUCCESS");
-        assertThat(reply.json().get("message").asText()).isEqualTo("이미 처리한 요청입니다.");
+        assertThat(reply.json().get("message").asText())
+                .isEqualTo("단서를 기록했습니다. 모은 단서에서 새로운 추론이 떠올랐습니다!");
+        assertThat(inferredIds(reply)).containsExactly(I1);
         verify(sessionActionRepository, never()).save(any(SessionAction.class));
-        assertThat(collectedCount(sessionId)).isEqualTo(1);
-        assertThat(actionCount(sessionId)).isEqualTo(1);
+        assertThat(collectedCount(sessionId)).isEqualTo(3);
+        assertThat(actionCount(sessionId)).isEqualTo(3);
     }
 
     /**
-     * 2-3까지의 임시 동작: 서로 다른 세션의 같은 requestId는 잠금이 달라 둘 다 처리에 들어가고,
-     * 늦은 쪽은 UNIQUE 충돌로 500이 된다. 2-3에서 이 기대값을 400 "이미 사용된 requestId입니다."로 바꾼다.
-     * 지금 확인할 것은 늦은 요청의 변경이 하나도 남지 않는다는 것이다. 로그의 Duplicate entry는 예상한 것이다.
+     * 서로 다른 세션의 같은 requestId는 잠금이 달라 둘 다 처리에 들어가고, 늦은 쪽은 UNIQUE 충돌이 난다.
+     * 롤백한 뒤 재조회에서 남의 기록을 보고 400이 되며, 본문은 다른 requestId 오용과 같다.
+     * 로그의 Duplicate entry는 예상한 것이다.
      */
     @Test
-    @DisplayName("[2-3에서 400으로 변경] 다른 세션의 같은 requestId와 충돌하면 500이고 전부 롤백된다")
+    @DisplayName("T20: 다른 세션의 같은 requestId와 insert가 충돌하면 전부 롤백되고 400")
     void conflictWithAnotherSessionRollsEverythingBack() throws Exception {
         User player = newUser("conflict_late");
         long sessionId = startSession(player, CASE3);
@@ -220,8 +270,8 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
                 () -> investigate(player, sessionId, requestId, E2),
                 savingAction);
 
-        assertThat(reply.status()).isEqualTo(500);
-        assertThat(reply.json().get("code").asText()).isEqualTo("INTERNAL_ERROR");
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(reply.body()).isEqualTo(REUSED_BODY);
         verify(sessionActionRepository).save(any(SessionAction.class));
         assertThat(collectedCount(sessionId)).isZero();
         assertThat(actionCount(sessionId)).isZero();
@@ -309,6 +359,20 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
                 "INSERT INTO session_clue (session_id, clue_id, collected_at) VALUES (?, ?, '2026-12-05 12:00:00')")) {
             statement.setLong(1, sessionId);
             statement.setLong(2, clueId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void insertInferAction(Connection connection, long sessionId, long clueId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO session_action
+                    (session_id, action_type, clue_id, result, score_delta, dedup_key, request_id, created_at)
+                VALUES (?, 'INFER', ?, 'SUCCESS', 0, ?, NULL, '2026-12-05 12:00:00')
+                """)) {
+            statement.setLong(1, sessionId);
+            statement.setLong(2, clueId);
+            statement.setString(3, "INF:" + clueId);
             statement.executeUpdate();
         }
     }

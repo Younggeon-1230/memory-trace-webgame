@@ -225,9 +225,8 @@ class InferenceIntegrationTest extends ActionIntegrationSupport {
         assertThat(collectedIds(sessionId)).containsExactly(E1, E2, E4, I1);
     }
 
-    /** 처음 응답의 inferredClueIds를 다시 만드는 것은 2-3이다. 그때 이 기대값을 [I1]로 바꾼다. */
     @Test
-    @DisplayName("[2-3에서 변경] 같은 requestId 재전송: 추론을 다시 만들지 않고 inferredClueIds는 비어 있다")
+    @DisplayName("같은 requestId 재전송: 추론을 다시 만들지 않고 처음과 같은 inferredClueIds·message를 돌려준다")
     void replayDoesNotInferAgain() throws Exception {
         User player = newUser("inf_replay");
         long sessionId = startSession(player, CASE3);
@@ -239,7 +238,8 @@ class InferenceIntegrationTest extends ActionIntegrationSupport {
 
         assertThat(inferredIds(first)).containsExactly(I1);
         assertThat(replayed.status()).isEqualTo(200);
-        assertThat(inferredIds(replayed)).isEmpty();
+        assertThat(inferredIds(replayed)).containsExactly(I1);
+        assertThat(replayed.json().get("message").asText()).isEqualTo(INFERRED);
         assertThat(replayed.json().get("state")).isEqualTo(first.json().get("state"));
         assertThat(actionCount(sessionId)).isEqualTo(3);
         assertThat(collectedCount(sessionId)).isEqualTo(3);

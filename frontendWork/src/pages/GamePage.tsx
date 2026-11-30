@@ -40,6 +40,13 @@ export default function GamePage() {
   const [blockedId, setBlockedId] = useState<number | null>(null)
   const blocked = blockedId === id
 
+  // 새 수사의 브리핑은 한 번만 연다. 라우터 state는 새로고침해도 남으므로, 위에서 읽은 뒤 비운다
+  useEffect(() => {
+    if ((location.state as { fresh?: boolean } | null)?.fresh) {
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, navigate])
+
   useEffect(() => {
     api.getSession(id).then((s) => {
       if (s.status !== 'IN_PROGRESS') navigate(`/result/${id}`, { replace: true })

@@ -537,7 +537,7 @@ GameActionController                       (트랜잭션 없음)
 DB에 응답 저장 컬럼이 없으므로 **`session_action` 행과 그 이전 이력으로 재구성**합니다. 같은 세션의 쓰기는 잠금으로 직렬화되므로 세션 안의 `action_id` 순서가 곧 처리 순서입니다.
 
 재생은 `ActionReplayService` 한 곳에서만 하며, 1단계·2-1단계·insert 충돌이 모두 같은 코드를 탑니다. requestId로 행을 다시 읽는 것부터 시작합니다.
-`replay(command)`가 아래의 검사를 하고, 응답은 `reconstruct(action, 경로의 세션)` 한 곳에서 만듭니다. **2-1의 `reconstruct`는 임시 응답입니다**(`result`·`scoreDelta`는 행의 값, 조사 SUCCESS면 `newClueIds=[clue_id]`와 빈 `inferredClueIds`, 고정 문구, 현재 state). 2-3에서 검사 흐름과 Facade의 분기는 두고 `reconstruct`를 아래 표대로 바꾸며, 필요한 조회를 추가합니다.
+`replay(command)`가 아래의 검사를 하고, 응답은 `reconstruct(action, 경로의 세션)` 한 곳에서 만듭니다. 행동 서비스가 "이미 처리됨"을 알리면 `replay`를, insert가 충돌하면 `replayIfRecorded`(기록이 없으면 빈 값)를 부르며 검사와 재구성은 같은 코드입니다. 아래 표 중 조사는 2-3에서 구현했고, 배제·지목은 3-3·3-4에서 채웁니다(그 전에는 `UnsupportedOperationException`).
 
 **반환 전 검사 (순서 고정)**
 
@@ -1084,28 +1084,26 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 **알려진 제한 (2-2)**
 
-- 같은 `requestId`의 재전송 응답은 `inferredClueIds`가 `[]`이고 문구도 처음과 다릅니다(`state.clues`에는 추론 단서가 있음). 추론을 만든 조사의 첫 응답이 유실되면, 재전송 때 프론트에 "새 추론" 알림이 뜨지 않습니다. 2-3에서 고칩니다.
+- ~~같은 `requestId`의 재전송 응답은 `inferredClueIds`가 `[]`이고 문구도 처음과 다름~~ → **2-3에서 해결**했습니다.
 - 추론은 새 조사가 성공할 때만 검사합니다. 2-2 이전에 선행 단서를 이미 모은 진행 중 세션은 다음 조사 때 추론이 생기고, 남은 조사 지점이 없으면 생기지 않습니다. 이런 세션은 개발 DB에만 있을 수 있어(배포 전) 소급 처리하지 않습니다.
 
 **2-2에서 미룬 항목**
 
-- **2-5:** 새 수사를 시작한 화면을 새로고침하면 브리핑 창이 다시 열립니다(2-2 브라우저 확인에서 발견, 수첩 데이터는 정상). `GamePage`가 라우터의 `location.state.fresh`로 창을 여는데 이 값이 새로고침 뒤에도 남기 때문으로 봅니다(코드 확인, 수정 검증은 안 함). 게임 진행에는 영향이 없습니다. 2-5의 화면 연결에서 고칠지 정합니다.
-- **2-3:** 재생의 `inferredClueIds`를 INFER 이력으로 다시 만듭니다(6.6). `InferenceIntegrationTest`의 `[2-3에서 변경] …` 테스트 기대값을 처음 응답과 같게 바꿉니다.
+- **2-5 → 2-3에서 수정(브라우저 확인 전):** 새 수사를 시작한 화면을 새로고침하면 브리핑 창이 다시 열리는 문제(2-2 브라우저 확인에서 발견, 수첩 데이터는 정상). `GamePage`가 라우터의 `location.state.fresh`를 읽어 창을 연 뒤 라우터 state를 비웁니다.
+- **2-3 (완료):** 재생의 `inferredClueIds`를 INFER 이력으로 다시 만듭니다(6.6).
 - **3-2:** 추론 선행 관계의 순환(A5)과 다른 사건 참조(A3) 검사는 검증기에서 합니다.
 
-**2-1에서 미룬 항목** (2-3)
+**2-1에서 미룬 항목** (2-3에서 조사 부분 완료)
 
-- `ActionReplayService.reconstruct` 완성(`TODO(2-3)`): 처음 응답의 `message`, `inferredClueIds`(INFER 이력), 배제의 `rebuttalText`와 REJECTED 사유(이전 행동 이력, 용의자 이름), 지목의 회차 문구와 `bonusAwarded` (6.6). 그 전까지 조사 재생의 `message`는 처음 응답과 다릅니다. 임시 문구 `ActionMessages.ALREADY_PROCESSED`는 이때 없앱니다.
-- 배제·지목의 재생. 해당 API를 만드는 3-3, 3-4에서 확인합니다.
-- insert 충돌 경로(6.8의 흐름 3): Facade에 `DataIntegrityViolationException` 처리를 추가합니다. 그 전까지 서로 다른 세션의 같은 requestId가 동시에 오면 늦은 요청은 **500**입니다(전부 롤백되는 것은 확인함). 테스트 `[2-3에서 400으로 변경] …`(`InvestigationConcurrencyIntegrationTest`)의 기대값을 400 "이미 사용된 requestId입니다."로 바꿉니다.
+- 조사의 `ActionReplayService.reconstruct` 완성과 임시 문구 삭제, insert 충돌 경로(6.8의 흐름 3): **2-3 완료.**
+- **3-3(배제), 3-4(지목)에 남음:** 두 행동의 재생. 배제의 `rebuttalText`와 REJECTED 사유(이전 행동 이력, 용의자 이름), 지목의 회차 문구와 `bonusAwarded`를 6.6대로 `reconstruct`에 채웁니다. 지금은 이 행들의 재생이 `UnsupportedOperationException`입니다(해당 API가 없어 요청으로는 도달하지 않음).
 
-**2-3에서 추가할 테스트**
+**진행 상황 (2026-11-30):** 2-3 완료(브라우저 확인 전). Java 17에서 `test` 211개와 `integrationTest` 100개가 실패·건너뜀 없이 통과했고, 프론트 `build`·`lint`가 통과했습니다.
 
-- 첫 응답과 같은 의미의 결과 재생(메시지·추론 목록 포함), 첫 응답 유실 후 재전송
-- 배제·지목의 재전송 (3-3, 3-4)
-- insert 충돌 경로: 있으면 재생 또는 400, 재조회에 행이 없으면 원래 예외 (T20), 재생 빈의 독립성 (T21)
-- 5xx·본문 없는 2xx 뒤 프론트가 같은 ID로 재전송 (실제 백엔드로 2-4에서 확인)
-- 조사의 T19 순서 고정 재현은 2-1에서 확인했으므로, 정식 재생의 응답 내용 확인과 배제·지목 시나리오가 남습니다.
+- **구현:** 조사 재생을 6.6대로 완성했습니다. `result`·`scoreDelta`는 행의 값, SUCCESS면 `newClueIds`와 그 행 바로 뒤에 이어지는 INFER 행들의 `inferredClueIds`, 문구는 최초 처리와 같은 `ActionMessages`, `state`는 현재 상태입니다. insert 충돌은 Facade가 잡아 `replayIfRecorded`(`REQUIRES_NEW`)로 재조회하고, 기록이 없으면 원래 예외를 다시 던집니다. API 명세와 `types.ts`는 바꾸지 않았습니다.
+- **이유:** 응답을 저장하지 않으므로 이력에서 다시 만듭니다. `action_id`는 모든 세션이 함께 쓰므로 `session_id`로 제한해 읽어야 INFER 행이 연속합니다. 충돌 처리는 행동 트랜잭션이 롤백까지 끝난 서비스 프록시 밖에서 해야 새 트랜잭션으로 읽을 수 있습니다. 어느 제약인지는 해석하지 않습니다.
+- **확인(조사 시나리오):** T3(SUCCESS·REJECTED), T5(추론이 생기는 요청 포함 반복), T8·T18(충돌 경로의 400도 같은 본문), T17(다른 `clueId`, 다른 행동 종류는 SQL로 넣은 EXCLUDE 행. 다른 `caseSuspectId`는 배제·지목에서), T19(INFER 이력까지 재생), T20(다른 세션 400, 실제 DB의 UNIQUE 충돌 뒤 재생·400, 기록이 없으면 같은 예외 객체 — Facade 단위 테스트), T21. 재생 중 다른 세션의 INFER·INVESTIGATE 행이 `action_id`상 끼어드는 데이터도 확인했습니다. 같은 세션의 충돌은 잠금 때문에 자연스럽게 생기지 않아, 처리 전의 `existsByRequestId`를 spy로 "없음"으로 만들어 충돌시켰습니다.
+- **남음:** 서버가 처리한 뒤 응답이 유실되거나 5xx·본문 없는 2xx일 때 프론트의 재전송(T34 조사)은 2-4에서 실제 백엔드와 브라우저로 확인합니다.
 
 ### 단계 3 — 12/7~12/9: 판정·검증기 (1차 개발 마감)
 

@@ -4,12 +4,12 @@ import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 /**
  * 게임 행동의 흐름. 일부러 @Transactional을 붙이지 않는다. 재생은 행동 트랜잭션이 끝난 뒤에 불러야 한다
- * (docs/backend_design.md 6.1). 서로 다른 세션의 같은 requestId가 동시에 와서 생기는 UNIQUE 충돌은
- * 2-3에서 처리하며, 지금은 늦은 요청이 롤백되고 500이 된다.
+ * (docs/backend_design.md 6.1, 6.8).
  */
 @Component
 @RequiredArgsConstructor
@@ -24,7 +24,15 @@ public class GameActionFacade {
     }
 
     private ActionResponse execute(ActionCommand command, Function<ActionCommand, ActionOutcome> action) {
-        ActionOutcome outcome = action.apply(command);
+        ActionOutcome outcome;
+        try {
+            outcome = action.apply(command);
+        } catch (DataIntegrityViolationException conflict) {
+            // 예외가 서비스 프록시 밖으로 나왔으므로 행동 트랜잭션은 롤백까지 끝났다.
+            // 서로 다른 세션의 같은 requestId는 잠금이 달라 여기까지 올 수 있다.
+            // 어느 제약인지는 해석하지 않고, 같은 requestId의 기록이 있는지만 본다. 없으면 원래 예외다
+            return actionReplayService.replayIfRecorded(command).orElseThrow(() -> conflict);
+        }
         if (outcome instanceof ActionOutcome.Completed completed) {
             return completed.response();
         }

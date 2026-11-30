@@ -86,7 +86,7 @@ class InvestigationIntegrationTest extends ActionIntegrationSupport {
         assertRejectedShape(rejected, E1);
         assertThat(rejected.json().get("message").asText()).isEqualTo("이미 조사한 곳입니다.");
         assertRejectedShape(replayed, E1);
-        assertThat(replayed.json().get("message").asText()).isEqualTo("이미 처리한 요청입니다.");
+        assertThat(replayed.json().get("message")).isEqualTo(rejected.json().get("message"));
         assertThat(collectedCount(sessionId)).isEqualTo(1);
         assertThat(actionCount(sessionId)).isEqualTo(2);
         assertThat(jdbc.queryForMap(
@@ -98,7 +98,7 @@ class InvestigationIntegrationTest extends ActionIntegrationSupport {
     }
 
     @Test
-    @DisplayName("같은 requestId 재전송: 다시 실행하지 않고 200과 같은 result (임시 재생)")
+    @DisplayName("같은 requestId 재전송: 다시 실행하지 않고 200과 처음 결과")
     void sameRequestIdIsNotExecutedAgain() throws Exception {
         User player = newUser("replay");
         long sessionId = startSession(player, CASE3);
@@ -110,7 +110,7 @@ class InvestigationIntegrationTest extends ActionIntegrationSupport {
         assertThat(second.status()).isEqualTo(200);
         assertSuccessShape(second, E1);
         assertThat(second.json().get("scoreDelta")).isEqualTo(first.json().get("scoreDelta"));
-        assertThat(second.json().get("message").asText()).isEqualTo("이미 처리한 요청입니다.");
+        assertThat(second.json().get("message")).isEqualTo(first.json().get("message"));
         assertThat(second.json().get("state")).isEqualTo(first.json().get("state"));
         assertNoHiddenContent(second, E1);
         assertThat(actionCount(sessionId)).isEqualTo(1);

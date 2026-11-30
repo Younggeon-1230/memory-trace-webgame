@@ -12,6 +12,7 @@ import com.metamong.memorytrace.game.repository.PlaySessionRepository;
 import com.metamong.memorytrace.game.repository.SessionActionRepository;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,14 +30,33 @@ public class ActionReplayService {
     private final SessionActionRepository sessionActionRepository;
     private final GameStateAssembler assembler;
 
+    /** 행동 서비스가 "이미 처리됨"을 알린 요청의 재생. 기록이 반드시 있어야 한다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public ActionResponse replay(ActionCommand command) {
+        return findAndReplay(command)
+                .orElseThrow(() -> new IllegalStateException("재생할 행동 기록이 없습니다."));
+    }
+
+    /**
+     * insert가 충돌한 뒤의 재조회 (6.8의 흐름 3).
+     *
+     * @return 같은 requestId의 기록이 없으면 비어 있다. 있으면 {@link #replay}와 같은 검사를 거친다
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public Optional<ActionResponse> replayIfRecorded(ActionCommand command) {
+        return findAndReplay(command);
+    }
+
+    private Optional<ActionResponse> findAndReplay(ActionCommand command) {
+        return sessionActionRepository.findByRequestId(command.requestId())
+                .map(action -> verifyAndReconstruct(action, command));
+    }
+
     /**
      * 검사 순서는 고정이다: 경로의 세션 존재(404) → 소유자(403) → 저장된 행이 이번 요청과 같음(400).
      * 진행 중 여부와 사건의 검증 상태는 보지 않는다.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
-    public ActionResponse replay(ActionCommand command) {
-        SessionAction action = sessionActionRepository.findByRequestId(command.requestId())
-                .orElseThrow(() -> new IllegalStateException("재생할 행동 기록이 없습니다."));
+    private ActionResponse verifyAndReconstruct(SessionAction action, ActionCommand command) {
         PlaySession session = playSessionRepository.findById(command.sessionId())
                 .orElseThrow(() -> new ResourceNotFoundException("수사 기록을 찾을 수 없습니다."));
         if (!session.getUser().getId().equals(command.userId())) {
@@ -58,23 +78,32 @@ public class ActionReplayService {
                 && Objects.equals(caseSuspectId, command.caseSuspectId());
     }
 
-    /**
-     * 저장된 행으로 응답을 만드는 유일한 곳.
-     * TODO(2-3): ActionReplayService 완성 시 이 메서드를 6.6의 정식 재구성으로 교체한다.
-     * 지금은 임시 응답이다: message는 고정 문구이고 inferredClueIds는 항상 비어 있으며,
-     * 배제·지목의 rebuttalText·bonusAwarded는 만들지 않는다. 교체할 때 조회가 더 필요하다.
-     */
+    /** 저장된 행과 그 뒤의 이력으로 응답을 만드는 유일한 곳. state만 지금의 상태다. */
     private ActionResponse reconstruct(SessionAction action, PlaySession session) {
-        boolean collected = action.getActionType() == ActionType.INVESTIGATE
-                && action.getResult() == ActionResult.SUCCESS;
-        return new ActionResponse(
-                action.getResult(),
-                action.getScoreDelta(),
-                ActionMessages.ALREADY_PROCESSED,
-                null,
-                collected ? List.of(action.getClue().getId()) : null,
-                collected ? List.of() : null,
-                null,
-                assembler.assemble(session));
+        if (action.getActionType() != ActionType.INVESTIGATE) {
+            // 배제의 재생은 3-3, 지목의 재생은 3-4에서 여기에 채운다. 지금은 두 행동의 API가 없다
+            throw new UnsupportedOperationException(
+                    "아직 재생할 수 없는 행동입니다(3-3 배제, 3-4 지목): " + action.getActionType());
+        }
+        if (action.getResult() == ActionResult.REJECTED) {
+            return new ActionResponse(action.getResult(), action.getScoreDelta(),
+                    ActionMessages.ALREADY_INVESTIGATED, null, null, null, null, assembler.assemble(session));
+        }
+        List<Long> inferredClueIds = inferredBy(action, session.getId());
+        return new ActionResponse(action.getResult(), action.getScoreDelta(),
+                ActionMessages.investigated(inferredClueIds), null,
+                List.of(action.getClue().getId()), inferredClueIds, null, assembler.assemble(session));
+    }
+
+    /**
+     * 이 조사가 만든 추론 단서: 같은 세션에서 이 행 바로 뒤에 이어지는 INFER 행들 (6.6).
+     * action_id는 전체 세션이 함께 쓰므로 세션으로 제한하지 않으면 연속하지 않는다.
+     */
+    private List<Long> inferredBy(SessionAction investigation, Long sessionId) {
+        return sessionActionRepository
+                .findBySessionIdAndIdGreaterThanOrderByIdAsc(sessionId, investigation.getId()).stream()
+                .takeWhile(next -> next.getActionType() == ActionType.INFER)
+                .map(next -> next.getClue().getId())
+                .toList();
     }
 }
