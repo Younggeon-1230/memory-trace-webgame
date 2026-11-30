@@ -14,6 +14,7 @@ import com.metamong.memorytrace.game.repository.SessionActionRepository;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -23,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,9 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
 
     private static final long E1 = 20L;
     private static final long E2 = 21L;
+    private static final long E4 = 23L;
+    /** CASE 3의 추론 단서. 선행 단서는 E2, E4다. */
+    private static final long I1 = 25L;
     /** 멈춘 테스트를 끝내기 위한 제한 시간. 순서는 래치로 정한다. */
     private static final long TIMEOUT_SECONDS = 20;
 
@@ -79,6 +84,81 @@ class InvestigationConcurrencyIntegrationTest extends ActionIntegrationSupport {
         });
         assertThat(collectedCount(sessionId)).isEqualTo(1);
         assertThat(actionCount(sessionId)).isEqualTo(1);
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("추론의 선행 단서 2개를 동시에 조사: I1은 정확히 1번 생성된다")
+    void prerequisitesAtTheSameTimeInferOnce() throws Exception {
+        User player = newUser("race_infer");
+        long sessionId = startSession(player, CASE3);
+
+        List<Reply> replies = together(
+                () -> investigate(player, sessionId, newRequestId(), E2),
+                () -> investigate(player, sessionId, newRequestId(), E4));
+
+        assertThat(replies).allSatisfy(reply -> assertThat(reply.status()).isEqualTo(200));
+        // 어느 쪽이 나중인지는 정해지지 않지만, 나중에 처리한 한쪽 응답에만 I1이 있다
+        assertThat(replies.stream().flatMap(reply -> inferredIds(reply).stream())).containsExactly(I1);
+        assertInferredOnce(sessionId);
+    }
+
+    /**
+     * 첫 요청(E2)이 세션 잠금을 쥔 채 commit 전에 멈추고, 두 번째(E4)가 잠금 조회에 들어간 뒤에 풀어 준다.
+     * 두 번째가 잠금을 기다리지 않으면 commit되지 않은 E2를 보지 못해 I1이 생기지 않는다.
+     */
+    @Test
+    @DisplayName("추론의 선행 단서(순서 고정): 먼저 잠금을 얻은 E2 뒤에 처리한 E4가 I1을 만든다")
+    void waitingPrerequisiteSeesTheCommittedOne() throws Exception {
+        User player = newUser("race_infer_order");
+        long sessionId = startSession(player, CASE3);
+        CountDownLatch firstHoldsLock = new CountDownLatch(1);
+        CountDownLatch secondEnteringLock = new CountDownLatch(1);
+        AtomicInteger lockCalls = new AtomicInteger();
+        doAnswer(invocation -> {
+            if (lockCalls.incrementAndGet() == 2) {
+                secondEnteringLock.countDown();
+            }
+            return passThrough(playSessionRepository, invocation);
+        }).when(playSessionRepository).findByIdForUpdate(sessionId);
+        AtomicInteger saves = new AtomicInteger();
+        doAnswer(invocation -> {
+            Object saved = passThrough(sessionActionRepository, invocation);
+            if (saves.incrementAndGet() == 1) {
+                firstHoldsLock.countDown();
+                assertThat(secondEnteringLock.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            }
+            return saved;
+        }).when(sessionActionRepository).save(any(SessionAction.class));
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Reply> first = executor.submit(() -> investigate(player, sessionId, newRequestId(), E2));
+            assertThat(firstHoldsLock.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            Future<Reply> second = executor.submit(() -> investigate(player, sessionId, newRequestId(), E4));
+
+            assertThat(inferredIds(first.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))).isEmpty();
+            assertThat(inferredIds(second.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))).containsExactly(I1);
+        } finally {
+            shutDown(executor);
+        }
+        assertInferredOnce(sessionId);
+    }
+
+    private void assertInferredOnce(long sessionId) {
+        assertThat(jdbc.queryForList(
+                "SELECT clue_id FROM session_clue WHERE session_id = ? ORDER BY clue_id", Long.class, sessionId))
+                .containsExactly(E2, E4, I1);
+        assertThat(jdbc.queryForList("""
+                SELECT dedup_key FROM session_action WHERE session_id = ? AND action_type = 'INFER'
+                """, String.class, sessionId))
+                .containsExactly("INF:25");
+    }
+
+    private static List<Long> inferredIds(Reply reply) {
+        assertThat(reply.status()).isEqualTo(200);
+        List<Long> ids = new ArrayList<>();
+        reply.json().get("inferredClueIds").forEach(node -> ids.add(node.asLong()));
+        return ids;
     }
 
     /**

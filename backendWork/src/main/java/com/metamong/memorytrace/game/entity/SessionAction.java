@@ -71,7 +71,7 @@ public class SessionAction {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    /** 처리한 요청(SUCCESS·FAIL). 서버가 만드는 INFER 행의 생성 메서드는 2-2에서 추가한다. */
+    /** 처리한 요청(SUCCESS·FAIL). 서버가 만드는 INFER 행은 {@link #inferred}로 만든다. */
     public static SessionAction accepted(PlaySession session, ActionType actionType, Clue clue,
                                          CaseSuspect caseSuspect, ActionResult result, int scoreDelta,
                                          String dedupKey, String requestId, LocalDateTime createdAt) {
@@ -88,6 +88,12 @@ public class SessionAction {
             throw new IllegalArgumentException("INFER는 클라이언트 요청이 아닙니다.");
         }
         return of(session, actionType, clue, caseSuspect, ActionResult.REJECTED, 0, null, requestId, createdAt);
+    }
+
+    /** 서버가 자동으로 수집한 추론 단서. 요청이 아니므로 request_id가 없고(ck_action_infer) 점수도 바뀌지 않는다. */
+    public static SessionAction inferred(PlaySession session, Clue clue, LocalDateTime createdAt) {
+        return of(session, ActionType.INFER, clue, null, ActionResult.SUCCESS, 0,
+                "INF:" + clue.getId(), null, createdAt);
     }
 
     private static SessionAction of(PlaySession session, ActionType actionType, Clue clue,

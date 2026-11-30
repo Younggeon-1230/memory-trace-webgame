@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 현장 조사 (docs/backend_design.md 6.3). 추론 단서 자동 생성은 2-2에서 추가한다. */
+/** 현장 조사 (docs/backend_design.md 6.3). 추론 단서는 같은 트랜잭션 안에서 {@link InferenceService}가 만든다. */
 @Service
 @RequiredArgsConstructor
 public class InvestigationService {
@@ -30,6 +30,7 @@ public class InvestigationService {
     private final ClueRepository clueRepository;
     private final SessionClueRepository sessionClueRepository;
     private final SessionActionRepository sessionActionRepository;
+    private final InferenceService inferenceService;
     private final GameStateAssembler assembler;
     private final Clock clock;
 
@@ -59,8 +60,11 @@ public class InvestigationService {
         sessionClueRepository.save(SessionClue.collected(session, clue, now));
         sessionActionRepository.save(SessionAction.accepted(session, ActionType.INVESTIGATE, clue, null,
                 ActionResult.SUCCESS, 0, dedupKey, command.requestId(), now));
+        // INVESTIGATE 행 뒤에 INFER 행이 이어져야 재생(2-3)에서 이 조사의 추론을 찾을 수 있다 (6.6)
+        List<Long> inferredClueIds = inferenceService.collect(session, now);
+        String message = inferredClueIds.isEmpty() ? ActionMessages.INVESTIGATED : ActionMessages.INFERRED;
         return new ActionOutcome.Completed(ActionResponse.investigated(
-                ActionMessages.INVESTIGATED, clue.getId(), List.of(), assembler.assemble(session)));
+                message, clue.getId(), inferredClueIds, assembler.assemble(session)));
     }
 
     /** 사건 소속을 먼저 본다. 없는 단서와 다른 사건의 단서는 종류와 관계없이 같은 응답이 된다. */
