@@ -14,7 +14,20 @@ final class ActionMessages {
     static final String SUSPECT_NOT_ACTIVE = "이미 용의선상에서 빠진 용의자입니다.";
     static final String ALREADY_SUBMITTED = "이미 제출한 추리입니다.";
 
+    static final String ACCUSE_NOT_ACTIVE = "용의선상에 남아 있는 용의자만 지목할 수 있습니다.";
+    static final String SECOND_MISS = "두 번째 지목도 빗나갔습니다. 수사는 실패로 끝났습니다.";
+
     private ActionMessages() {
+    }
+
+    /** 판정한 지목(SUCCESS·FAIL)의 문구. 마지막 회차의 오답은 수사 실패를 알린다. */
+    static String accused(ActionResult result, String pokemonName, String dedupKey) {
+        if (result == ActionResult.SUCCESS) {
+            return "메타몽이 변신했던 모습은 " + pokemonName + "였습니다!";
+        }
+        return ("ACC:" + ScorePolicy.MAX_ACCUSATIONS).equals(dedupKey)
+                ? SECOND_MISS
+                : pokemonName + "은(는) 메타몽이 아니었습니다.";
     }
 
     /** 판정한 배제(SUCCESS·FAIL)의 문구 */

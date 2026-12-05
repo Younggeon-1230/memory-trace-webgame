@@ -1,5 +1,6 @@
 package com.metamong.memorytrace.game.service;
 
+import com.metamong.memorytrace.game.dto.AccusationRequest;
 import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.ExclusionRequest;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
@@ -20,6 +21,7 @@ public class GameActionFacade {
 
     private final InvestigationService investigationService;
     private final ExclusionService exclusionService;
+    private final AccusationService accusationService;
     private final ActionReplayService actionReplayService;
 
     @LogGameAction(ActionType.INVESTIGATE)
@@ -32,6 +34,12 @@ public class GameActionFacade {
     public ActionResponse exclude(Long userId, Long sessionId, ExclusionRequest request) {
         return execute(ActionCommand.exclude(userId, sessionId, request.requestId(), request.clueId(),
                 request.caseSuspectId()), exclusionService::exclude);
+    }
+
+    @LogGameAction(ActionType.ACCUSE)
+    public ActionResponse accuse(Long userId, Long sessionId, AccusationRequest request) {
+        return execute(ActionCommand.accuse(userId, sessionId, request.requestId(), request.caseSuspectId()),
+                accusationService::accuse);
     }
 
     private ActionResponse execute(ActionCommand command, Function<ActionCommand, ActionOutcome> action) {

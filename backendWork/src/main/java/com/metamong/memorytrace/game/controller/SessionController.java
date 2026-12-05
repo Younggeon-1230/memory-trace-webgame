@@ -2,7 +2,9 @@ package com.metamong.memorytrace.game.controller;
 
 import com.metamong.memorytrace.auth.service.UserPrincipal;
 import com.metamong.memorytrace.game.dto.GameStateResponse;
+import com.metamong.memorytrace.game.dto.SessionResultResponse;
 import com.metamong.memorytrace.game.dto.SessionStartResult;
+import com.metamong.memorytrace.game.service.SessionResultService;
 import com.metamong.memorytrace.game.service.SessionService;
 import com.metamong.memorytrace.game.service.SessionStartFacade;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ public class SessionController {
 
     private final SessionStartFacade sessionStartFacade;
     private final SessionService sessionService;
+    private final SessionResultService sessionResultService;
 
     /** 새로 만들면 201, 진행 중 세션을 이어 하면 200. */
     @PostMapping("/api/cases/{caseId}/sessions")
@@ -33,5 +36,11 @@ public class SessionController {
     public GameStateResponse state(@AuthenticationPrincipal UserPrincipal principal,
                                    @PathVariable Long sessionId) {
         return sessionService.getState(principal.getUserId(), sessionId);
+    }
+
+    @GetMapping("/api/sessions/{sessionId}/result")
+    public SessionResultResponse result(@AuthenticationPrincipal UserPrincipal principal,
+                                        @PathVariable Long sessionId) {
+        return sessionResultService.getResult(principal.getUserId(), sessionId);
     }
 }

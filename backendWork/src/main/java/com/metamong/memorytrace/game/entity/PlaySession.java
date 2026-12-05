@@ -83,6 +83,31 @@ public class PlaySession {
         wrongExclusionCount++;
     }
 
+    public void countAccusation() {
+        accusationCount++;
+    }
+
+    public void changeScore(int scoreDelta) {
+        score += scoreDelta;
+    }
+
+    public void awardBonus() {
+        bonusAwarded = true;
+    }
+
+    /**
+     * 수사를 끝낸다. active_flag를 비워야 같은 사건의 새 수사를 시작할 수 있다.
+     *
+     * @param finalGrade 해결하지 못한 수사는 null
+     */
+    public void finish(SessionStatus finalStatus, int finalScore, Grade finalGrade, LocalDateTime now) {
+        status = finalStatus;
+        score = finalScore;
+        grade = finalGrade;
+        activeFlag = null;
+        endedAt = now;
+    }
+
     /** 새 수사. DB 기본값에 맡기지 않고 모든 값을 채운다 (docs/backend_design.md 3.4 R7). */
     public static PlaySession start(User user, CaseFile caseFile, int startScore, LocalDateTime startedAt) {
         PlaySession session = new PlaySession();

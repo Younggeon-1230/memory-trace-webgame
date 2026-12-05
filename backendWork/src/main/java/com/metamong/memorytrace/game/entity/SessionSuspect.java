@@ -60,6 +60,12 @@ public class SessionSuspect {
         updatedAt = now;
     }
 
+    /** 틀린 지목으로 빠진 용의자. 증거로 배제한 것이 아니므로 근거 단서는 없다. */
+    public void eliminateByWrongAccusation(LocalDateTime now) {
+        status = SuspectStatus.ELIMINATED_BY_WRONG_ACCUSATION;
+        updatedAt = now;
+    }
+
     /** 수사를 시작할 때의 상태. 배제 근거 단서는 없다. */
     public static SessionSuspect active(PlaySession session, CaseSuspect caseSuspect, LocalDateTime updatedAt) {
         SessionSuspect suspect = new SessionSuspect();

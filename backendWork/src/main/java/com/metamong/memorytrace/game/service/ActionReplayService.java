@@ -83,9 +83,8 @@ public class ActionReplayService {
         if (action.getActionType() == ActionType.EXCLUDE) {
             return reconstructExclusion(action, session);
         }
-        if (action.getActionType() != ActionType.INVESTIGATE) {
-            // 지목의 재생은 3-4에서 여기에 채운다. 지금은 API가 없다
-            throw new UnsupportedOperationException("아직 재생할 수 없는 행동입니다(3-4 지목): " + action.getActionType());
+        if (action.getActionType() == ActionType.ACCUSE) {
+            return reconstructAccusation(action, session);
         }
         if (action.getResult() == ActionResult.REJECTED) {
             return new ActionResponse(action.getResult(), action.getScoreDelta(),
@@ -95,6 +94,18 @@ public class ActionReplayService {
         return new ActionResponse(action.getResult(), action.getScoreDelta(),
                 ActionMessages.investigated(inferredClueIds), null,
                 List.of(action.getClue().getId()), inferredClueIds, null, assembler.assemble(session));
+    }
+
+    private ActionResponse reconstructAccusation(SessionAction action, PlaySession session) {
+        if (action.getResult() == ActionResult.REJECTED) {
+            return ActionResponse.rejected(ActionMessages.ACCUSE_NOT_ACTIVE, assembler.assemble(session));
+        }
+        String message = ActionMessages.accused(action.getResult(),
+                action.getCaseSuspect().getPokemon().getNameKo(), action.getDedupKey());
+        // 보너스 여부는 수사를 끝낸 뒤에는 바뀌지 않는다
+        Boolean bonus = action.getResult() == ActionResult.SUCCESS ? session.isBonusAwarded() : null;
+        return ActionResponse.accused(action.getResult(), action.getScoreDelta(), message, bonus,
+                assembler.assemble(session));
     }
 
     private ActionResponse reconstructExclusion(SessionAction action, PlaySession session) {

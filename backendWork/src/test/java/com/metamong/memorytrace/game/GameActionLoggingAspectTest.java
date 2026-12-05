@@ -13,6 +13,7 @@ import com.metamong.memorytrace.common.error.SessionEndedException;
 import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
 import com.metamong.memorytrace.game.logging.GameActionLoggingAspect;
+import com.metamong.memorytrace.game.service.AccusationService;
 import com.metamong.memorytrace.game.service.ActionCommand;
 import com.metamong.memorytrace.game.service.ActionOutcome;
 import com.metamong.memorytrace.game.service.ActionReplayService;
@@ -52,7 +53,7 @@ class GameActionLoggingAspectTest {
         GameActionLoggingAspect aspect = new GameActionLoggingAspect();
         ActionReplayService replayService = proxy(replayTarget, aspect);
         facade = proxy(new GameActionFacade(
-            investigationService, mock(ExclusionService.class), replayService), aspect);
+            investigationService, mock(ExclusionService.class), mock(AccusationService.class), replayService), aspect);
         logs.start();
         logger.addAppender(logs);
     }

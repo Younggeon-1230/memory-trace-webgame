@@ -1,6 +1,7 @@
 package com.metamong.memorytrace.game.controller;
 
 import com.metamong.memorytrace.auth.service.UserPrincipal;
+import com.metamong.memorytrace.game.dto.AccusationRequest;
 import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.ExclusionRequest;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
@@ -32,5 +33,12 @@ public class GameActionController {
                                   @PathVariable Long sessionId,
                                   @Valid @RequestBody ExclusionRequest request) {
         return gameActionFacade.exclude(principal.getUserId(), sessionId, request);
+    }
+
+    @PostMapping("/api/sessions/{sessionId}/accusations")
+    public ActionResponse accuse(@AuthenticationPrincipal UserPrincipal principal,
+                                 @PathVariable Long sessionId,
+                                 @Valid @RequestBody AccusationRequest request) {
+        return gameActionFacade.accuse(principal.getUserId(), sessionId, request);
     }
 }

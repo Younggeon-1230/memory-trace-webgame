@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.metamong.memorytrace.common.error.InvalidRequestException;
 import com.metamong.memorytrace.game.dto.ActionResponse;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
+import com.metamong.memorytrace.game.service.AccusationService;
 import com.metamong.memorytrace.game.service.ActionCommand;
 import com.metamong.memorytrace.game.service.ActionOutcome;
 import com.metamong.memorytrace.game.service.ActionReplayService;
@@ -31,7 +32,7 @@ class GameActionFacadeTest {
     private final InvestigationService investigationService = mock(InvestigationService.class);
     private final ActionReplayService replayService = mock(ActionReplayService.class);
     private final GameActionFacade facade = new GameActionFacade(
-            investigationService, mock(ExclusionService.class), replayService);
+            investigationService, mock(ExclusionService.class), mock(AccusationService.class), replayService);
     private final InvestigationRequest request = new InvestigationRequest(REQUEST_ID, 20L);
     private final ActionCommand command = ActionCommand.investigate(1L, 2L, REQUEST_ID, 20L);
 

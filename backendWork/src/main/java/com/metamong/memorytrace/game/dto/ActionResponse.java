@@ -31,6 +31,12 @@ public record ActionResponse(
         return new ActionResponse(result, scoreDelta, message, rebuttalText, null, null, null, state);
     }
 
+    /** 판정한 지목. bonusAwarded는 SUCCESS일 때만 담는다. */
+    public static ActionResponse accused(ActionResult result, int scoreDelta, String message, Boolean bonusAwarded,
+                                         GameStateResponse state) {
+        return new ActionResponse(result, scoreDelta, message, null, null, null, bonusAwarded, state);
+    }
+
     /** 규칙상 처리할 수 없는 행동. 선택 필드는 모두 생략한다. */
     public static ActionResponse rejected(String message, GameStateResponse state) {
         return new ActionResponse(ActionResult.REJECTED, 0, message, null, null, null, null, state);

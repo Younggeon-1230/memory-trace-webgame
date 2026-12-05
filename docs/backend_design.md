@@ -1202,6 +1202,18 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - `GameActionLoggingIntegrationTest`의 허용 형식에 배제 추가
 - CASE 1·2의 배제 API 테스트(판정은 `JudgeSampleDataIntegrationTest`가 확인)
 
+**진행 상황 (2026-12-05):** 3-4 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 129개가 실패·건너뜀 없이 통과했습니다. 화면에서의 CASE 3 완주(3-5)는 아직 기록하지 않았습니다.
+
+- **구현:** `POST /api/sessions/{sessionId}/accusations`(`AccusationService`, 6.5), 지목의 재생(6.6), Facade의 `accuse`에 `@LogGameAction`, `GET /api/sessions/{sessionId}/result`(`SessionResultService`, 4.11). API 명세·DB 스키마·프론트는 바꾸지 않았습니다.
+- **이유:** 점수·보너스·등급은 `ScorePolicy`만으로 계산합니다. 정답과 진상은 끝난 수사의 결과 API에서만 보냅니다. 지목 로그의 결과(`ACCUSE suspect=… -> SUCCESS`)는 수사가 끝난 뒤의 서버 로그라 그대로 둡니다(2026-12-05 결정).
+- **확인:** `AccusationIntegrationTest` — T1, T12, T4, 지목의 T3·T5, T16, 결과의 T7, 보너스 없는 A·B, `REJECTED`. 지목 연결 전의 6.11 적용은 프론트의 지목이 `GamePage.perform()`을 쓰는 것을 코드로 확인했습니다.
+
+**3-4에서 미룬 항목**
+
+- 지목의 T19, T33-a의 지목 조합
+- `GameActionLoggingIntegrationTest`의 허용 형식에 지목 추가
+- T34의 지목: 실제 브라우저에서 응답 유실 뒤 재전송해 오답 지목이 한 번만 반영되는지
+
 **2-6에서 미룬 항목**
 
 - **3-3, 3-4:** 배제·지목의 Facade 메서드에 `@LogGameAction`을 붙이고 요청 DTO가 `GameActionRequest`를 구현합니다. 로깅 통합 테스트의 허용 형식에 두 행동을 추가합니다.
