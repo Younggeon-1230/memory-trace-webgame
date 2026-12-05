@@ -1305,7 +1305,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 - **구현:** `users.tutorial_completed_at`, `POST /api/me/tutorial/complete`, 사용자 응답의 `tutorialCompleted`, 프론트 `TutorialPage`·`components/tutorial`·`tutorial/tutorialData.ts`. `GamePage`·사건 검증기·게임 API는 바꾸지 않았습니다.
 - **설계 이유(기능 실행 위치):** 실제 사건의 판정은 점수·기록·정답의 무결성 때문에 서버에서 합니다. 튜토리얼은 기록을 만들지 않는 학습용이라 브라우저에서 판정하고, 처리 여부만 계정에 저장합니다.
-- **확인:** `TutorialIntegrationTest`, `ProdSecurityIntegrationTest`(Origin 없는 완료 요청 403), 스키마 매핑 테스트. 화면은 `tutorial_design.md` 14장 순서로 브라우저에서 확인합니다.
+- **확인:** `TutorialIntegrationTest`, `ProdSecurityIntegrationTest`(Origin 없는 완료 요청 403), 스키마 매핑 테스트. `test` 307개와 `integrationTest` 137개가 실패·건너뜀 없이 통과했고, `build -PwithFrontend`·`npm run build`·`npm run lint`가 통과했습니다. 화면은 **사람이 브라우저에서** 확인했다고 전달받았습니다(증빙과 서버 로그는 확인하지 않음).
 - **DB 설계서 변경 이력(11/30 제출본 대비):** 사용자 테스트 결과 신규 사용자가 조사·배제·지목의 관계를 바로 이해하기 어렵다는 문제가 확인되었다. 이에 최초 로그인 시 체험형 튜토리얼을 추가했고, 계정별 온보딩 완료 여부를 유지하기 위해 `users.tutorial_completed_at` 컬럼을 후속 추가하였다. 제출용 ERD(`erd_final.png`)에는 아직 반영하지 않았습니다.
 - **기존 DB 적용:** `ALTER TABLE metamong_case.users ADD COLUMN tutorial_completed_at DATETIME NULL AFTER role;`
 
