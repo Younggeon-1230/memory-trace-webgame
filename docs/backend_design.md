@@ -1255,6 +1255,16 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - **이유:** CSRF 토큰을 쓰지 않으므로 운영에서 Origin을 정확히 비교합니다. 헤더 위조에 영향받지 않도록 설정값과만 비교하고, 컨트롤러·서비스를 건드리지 않도록 필터에 두었습니다.
 - **확인:** `OriginCheckFilterTest`(T27), `ProdSecurityIntegrationTest`·`ProdSecureCookieIntegrationTest`(실제 포트, T27·T28).
 
+**진행 상황 (2026-12-05):** 4-3 최소 범위 완료. Java 17에서 `build -PwithFrontend`가 통과했고 `test` 307개와 `integrationTest` 135개가 실패·건너뜀 없이 통과했습니다. mock으로 빌드한 화면 파일은 `verifyFrontendBundle`이 표식 4개를 모두 잡아 실패했습니다. 만든 jar를 8081에서 개발 DB로 실행해 `/`·`/play/3`·`/result/1`·`/mypage`는 `index.html`, JS·CSS·현장 이미지는 200, 없는 이미지는 404, 비로그인 API는 401인 것을 확인했습니다. jar에 `application-local.yml`은 없었습니다. jar로 연 화면은 **사람이 브라우저에서** 확인했다고 전달받았습니다(증빙과 서버 로그는 확인하지 않음).
+
+- **구현:** `build.gradle`의 `-PwithFrontend` 태스크(`npmInstall`·`npmBuild`·`verifyFrontendBundle`, `dist`를 jar의 `BOOT-INF/classes/static`에 직접 담음), `common/config/SpaWebConfig`. API 명세·DB 스키마·프론트 코드는 바꾸지 않았습니다.
+- **이유:** 같은 출처의 jar 하나로 제공합니다. mock이 섞이면 정답이 공개되므로 빌드마다 검사합니다.
+- **확인:** `SpaRoutingTest`(T29), `verifyBootJar`(T30), `verifyFrontendBundle`(T31). 화면 경로가 생기면서 `ApiAccessRuleTest`의 `/play/3`·`/login` 기대값을 404에서 200(GET)·405(POST)로 바꿨습니다.
+
+**4-3에서 미룬 항목**
+
+- 화면 파일의 캐시 헤더 설정, 빌드 속도 개선(`npm ci` 생략).
+
 **4-2에서 미룬 항목**
 
 - 허용 목록이 빈 `prod` 서버의 시작 실패 자동 테스트(설정 객체의 단위 테스트와 수동 실행으로 확인).

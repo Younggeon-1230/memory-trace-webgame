@@ -100,20 +100,30 @@ class ApiAccessRuleTest {
                 .andExpect(content().json(NOT_FOUND_BODY, JsonCompareMode.STRICT));
     }
 
-    /** 인증을 요구하지 않는 요청. 이 테스트에는 컨트롤러가 없어 404까지 도달하면 통과한 것이다. */
-    @ParameterizedTest(name = "{0} {1}")
+    /**
+     * 인증을 요구하지 않는 요청. 이 테스트에는 컨트롤러가 없으므로, 보안을 통과하면 API는 404,
+     * 화면 경로는 index.html(GET 200, 그 밖은 405)에 닿는다.
+     */
+    @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({
-            "POST, /api/auth/signup",
-            "POST, /api/auth/login",
-            "GET,  /play/3",
-            "GET,  /scenes/none.webp",
+            "POST, /api/auth/signup,   404",
+            "POST, /api/auth/login,    404",
+            "GET,  /scenes/none.webp,  404",
+            "GET,  /play/3,            200",
             // 기본 로그인 화면과 기본 로그아웃 처리는 꺼져 있다
-            "GET,  /login",
-            "POST, /login",
-            "POST, /logout",
+            "GET,  /login,             200",
+            "POST, /login,             405",
+            "POST, /logout,            405",
     })
-    void publicRequestsPassSecurity(String method, String path) throws Exception {
-        mockMvc.perform(request(HttpMethod.valueOf(method), path))
-                .andExpect(status().isNotFound());
+    void publicRequestsPassSecurity(String method, String path, int expected) throws Exception {
+        MvcResult result = mockMvc.perform(request(HttpMethod.valueOf(method), path))
+                .andExpect(status().is(expected))
+                .andReturn();
+
+        if (expected == 200) {
+            // Spring의 기본 로그인 화면이 아니라 React의 index.html이다
+            assertThat(result.getResponse().getForwardedUrl()).isNull();
+            assertThat(result.getResponse().getContentAsString()).contains("spa-test-index");
+        }
     }
 }

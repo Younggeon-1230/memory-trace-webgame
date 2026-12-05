@@ -3,7 +3,7 @@
 Spring Boot 3.5.16 · Java 17(컴파일 대상) · Gradle 9.9.3(wrapper) · MySQL 8.0.16 이상
 설계는 [`../docs/backend_design.md`](../docs/backend_design.md)를 따릅니다.
 
-> 현재 구현: 11장 **2-6**(인증, 사건 목록, 수사 시작·이어하기, 게임 상태 조회, 현장 조사, 추론 단서 자동 생성, 조사 재전송의 재생, 게임 행동 로깅 AOP)까지. 조사 로그는 `[GAME]`으로 시작합니다. 3-1의 판정기 7종과 점수·등급 계산, 3-2의 사건 검증기를 만들었습니다. 서버는 시작할 때 모든 사건을 검증해 `validation_status`를 갱신하며, 로그는 `[CaseValidator]`로 시작합니다. 3-3의 증거 배제 API, 3-4의 지목·결과 API, 4-1의 마이페이지 기록 API(`/api/me/*`), 4-2의 운영 보안 설정(5번)을 만들었습니다. 빌드 통합(4-3)과 배포(4-4)는 아직입니다. 조사·배제·지목은 같은 requestId의 재전송을 다시 실행하지 않고 처음 결과를 돌려줍니다(`state`는 현재 상태).
+> 현재 구현: 11장 **2-6**(인증, 사건 목록, 수사 시작·이어하기, 게임 상태 조회, 현장 조사, 추론 단서 자동 생성, 조사 재전송의 재생, 게임 행동 로깅 AOP)까지. 조사 로그는 `[GAME]`으로 시작합니다. 3-1의 판정기 7종과 점수·등급 계산, 3-2의 사건 검증기를 만들었습니다. 서버는 시작할 때 모든 사건을 검증해 `validation_status`를 갱신하며, 로그는 `[CaseValidator]`로 시작합니다. 3-3의 증거 배제 API, 3-4의 지목·결과 API, 4-1의 마이페이지 기록 API(`/api/me/*`), 4-2의 운영 보안 설정(5번)을 만들었습니다. 4-3의 빌드 통합(6번)을 마쳤고 배포(4-4)는 아직입니다. 조사·배제·지목은 같은 requestId의 재전송을 다시 실행하지 않고 처음 결과를 돌려줍니다(`state`는 현재 상태).
 
 ## 1. JDK
 
@@ -95,3 +95,20 @@ SQL 파일은 실행 전에 전체를 검사하며, 정해진 테이블의 `CREA
 | `SPRING_DATASOURCE_URL`·`USERNAME`·`PASSWORD` | 운영 DB 접속 정보 |
 
 `curl`로 확인할 때는 `Origin` 헤더를 직접 넣습니다. 시연은 HTTP이므로 시연 계정에는 실제로 쓰는 비밀번호를 쓰지 않습니다.
+
+## 6. 화면을 담은 jar 만들기와 실행
+
+```powershell
+cd C:PokeWebgameackendWork
+.gradlew.bat build -PwithFrontend
+```
+
+`npm ci` → `npm run build`(`VITE_USE_MOCK=false`) → 화면 파일 검사 → jar 생성 순서입니다. **`npm run dev`는 먼저 종료하세요**(`npm ci`가 `node_modules`를 다시 설치합니다). 배포·시연용 jar는 반드시 `-PwithFrontend`로 만듭니다. 옵션 없이 빌드하면 화면이 없는 jar가 됩니다.
+
+이 PC에서 개발 DB로 실행하려면(8080의 `bootRun`은 먼저 종료):
+
+```powershell
+java -jar buildlibsmemorytrace-0.0.1-SNAPSHOT.jar --spring.config.additional-location=file:src/main/resources/application-local.yml
+```
+
+브라우저에서 `http://localhost:8080`을 엽니다. 설정 파일은 jar에 들어가지 않으므로 위 옵션으로 지정합니다. 운영 환경에서는 5번의 환경 변수를 씁니다.
