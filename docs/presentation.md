@@ -203,27 +203,27 @@ void replayExecution() { }
 | 5 | `@After` | `@After` | |
 | 6 | `@Around` 종료 | `@Around` 종료 | 처리 시간과 한 줄 요약 |
 
-### 실제 로그 (단위 테스트: 실제 Aspect와 Facade, 서비스는 가짜, 2026-12-05)
+### 실제 로그 (통합 테스트, MySQL 테스트 DB, 2026-12-05)
 
 성공: 조사
 
 ```text
-[GAME][before] investigate user=5 session=2 INVESTIGATE clue=24 req=8f1c2a3b
-[GAME][afterReturning] investigate session=2 -> SUCCESS +0 처리
-[GAME][after] END action=INVESTIGATE user=5 session=2 처리
-[GAME][around] session=2 user=5 INVESTIGATE clue=24 -> SUCCESS +0 처리 (0ms)
+[GAME][before] investigate user=40 session=25 INVESTIGATE clue=23 req=07c17b11
+[GAME][afterReturning] investigate session=25 -> SUCCESS +0 처리
+[GAME][after] END action=INVESTIGATE user=40 session=25 처리
+[GAME][around] session=25 user=40 INVESTIGATE clue=23 -> SUCCESS +0 처리 (10ms)
 ```
 
 실패: 끝난 수사에 조사
 
 ```text
-[GAME][before] investigate user=5 session=2 INVESTIGATE clue=24 req=8f1c2a3b
-[GAME][afterThrowing] investigate session=2 -> SESSION_ENDED
-[GAME][after] END action=INVESTIGATE user=5 session=2 처리
-[GAME][around] session=2 user=5 INVESTIGATE clue=24 -> SESSION_ENDED (2ms)
+[GAME][before] investigate user=38 session=24 INVESTIGATE clue=21 req=3f7d5270
+[GAME][afterThrowing] investigate session=24 -> SESSION_ENDED
+[GAME][after] END action=INVESTIGATE user=38 session=24 처리
+[GAME][around] session=24 user=38 INVESTIGATE clue=21 -> SESSION_ENDED (2ms)
 ```
 
-태그는 어드바이스 이름과 같습니다. 앞의 시각과 클래스 이름은 생략했습니다. **[확인 필요: 통합 테스트(MySQL) 로그로 교체]**
+태그는 어드바이스 이름과 같습니다. 앞의 시각과 클래스 이름은 생략했습니다.
 
 ### 설계에서 신경 쓴 점
 - 로깅은 인자·반환값·예외를 **바꾸지 않습니다**
