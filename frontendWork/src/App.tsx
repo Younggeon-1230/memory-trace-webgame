@@ -7,6 +7,7 @@ import MainPage from './pages/MainPage'
 import MyPage from './pages/MyPage'
 import ResultPage from './pages/ResultPage'
 import SignupPage from './pages/SignupPage'
+import TutorialPage from './pages/TutorialPage'
 
 // 화면설계서: 메인 → 로그인/회원가입 → 사건 목록 → 게임(용의자 파일·지목) → 결과 → 마이페이지
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/cases" element={<CasesPage />} />
           <Route path="/result/:sessionId" element={<ResultPage />} />
           <Route path="/mypage" element={<MyPage />} />
+          <Route path="/tutorial" element={<TutorialPage />} />
         </Route>
       </Route>
       <Route element={<RequireAuth />}>

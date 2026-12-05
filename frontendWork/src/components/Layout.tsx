@@ -26,6 +26,7 @@ export function TopBar() {
           <>
             <NavLink to="/cases">사건 목록</NavLink>
             <NavLink to="/mypage">마이페이지</NavLink>
+            <NavLink to="/tutorial">게임 방법</NavLink>
             <span className="topnav-user">{user.nickname} 님</span>
             <button type="button" className="ghost-button" onClick={onLogout}>로그아웃</button>
           </>
