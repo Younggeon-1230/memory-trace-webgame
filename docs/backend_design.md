@@ -1190,7 +1190,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - 9.2 실제 데이터의 남는 용의자·배제 집합을 검증기 경로로 다시 확인하는 테스트(지금은 `JudgeSampleDataIntegrationTest`가 판정기로 확인)
 - 통과 사건의 배제표 DEBUG 로그, 로그 형식 테스트
 
-**진행 상황 (2026-12-05):** 3-3 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 123개가 실패·건너뜀 없이 통과했습니다. 화면에서의 배제 확인은 아직 기록하지 않았습니다.
+**진행 상황 (2026-12-05):** 3-3 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 123개가 실패·건너뜀 없이 통과했습니다. 화면에서의 배제는 아래 3-5의 완주에서 확인했습니다.
 
 - **구현:** `POST /api/sessions/{sessionId}/exclusions`(`ExclusionService`, 6.4), 배제의 재생(6.6), Facade의 `exclude`에 `@LogGameAction`. API 명세·DB 스키마·프론트는 바꾸지 않았고 문구는 mock과 같습니다.
 - **이유:** 조사와 같은 Controller-Facade-Service 흐름이라 잠금, 중복 요청, 로깅을 그대로 씁니다. 판정은 검증기와 같은 판정기를 씁니다.
@@ -1202,7 +1202,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - `GameActionLoggingIntegrationTest`의 허용 형식에 배제 추가
 - CASE 1·2의 배제 API 테스트(판정은 `JudgeSampleDataIntegrationTest`가 확인)
 
-**진행 상황 (2026-12-05):** 3-4 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 129개가 실패·건너뜀 없이 통과했습니다. 화면에서의 CASE 3 완주(3-5)는 아직 기록하지 않았습니다.
+**진행 상황 (2026-12-05):** 3-4 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 129개가 실패·건너뜀 없이 통과했습니다. 화면에서의 CASE 3 완주는 아래 3-5에 적었습니다.
 
 - **구현:** `POST /api/sessions/{sessionId}/accusations`(`AccusationService`, 6.5), 지목의 재생(6.6), Facade의 `accuse`에 `@LogGameAction`, `GET /api/sessions/{sessionId}/result`(`SessionResultService`, 4.11). API 명세·DB 스키마·프론트는 바꾸지 않았습니다.
 - **이유:** 점수·보너스·등급은 `ScorePolicy`만으로 계산합니다. 정답과 진상은 끝난 수사의 결과 API에서만 보냅니다. 지목 로그의 결과(`ACCUSE suspect=… -> SUCCESS`)는 수사가 끝난 뒤의 서버 로그라 그대로 둡니다(2026-12-05 결정).
@@ -1213,6 +1213,8 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - 지목의 T19, T33-a의 지목 조합
 - `GameActionLoggingIntegrationTest`의 허용 형식에 지목 추가
 - T34의 지목: 실제 브라우저에서 응답 유실 뒤 재전송해 오답 지목이 한 번만 반영되는지
+
+**3-5 완료 (2026-12-05), 단계 3 완료:** 백엔드를 최신 코드로 재시작한 뒤 CASE 03의 완주(배제 → 지목 → 결과 → 다시 하기)를 **사람이 브라우저에서** 확인했다고 전달받았습니다. 점수·등급 화면의 증빙과 백엔드 로그는 확인하지 않았습니다. 자동 테스트 결과는 위 3-4와 같습니다. CASE 1·2는 브라우저에서 확인하지 않았습니다.
 
 **2-6에서 미룬 항목**
 
