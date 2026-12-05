@@ -1,7 +1,7 @@
 # Memory Trace 발표 자료 정리
 
 평가 항목(2026-11-30 안내): 사용 AI · 3계층 구조 · 진행 프로세스 · 기능 실행 위치 · AOP · 기술 이미지.
-기준 코드: `main` 3b33c3a (2026-12-05). **[확인 필요]** 표시는 발표 전에 직접 채우거나 확인할 곳입니다.
+기준 코드: `@After` 추가까지의 `main` (2026-12-05). **[확인 필요]** 표시는 발표 전에 직접 채우거나 확인할 곳입니다.
 
 ## 0. 한 줄 소개
 
@@ -203,16 +203,27 @@ void replayExecution() { }
 | 5 | `@After` | `@After` | |
 | 6 | `@Around` 종료 | `@Around` 종료 | 처리 시간과 한 줄 요약 |
 
-### 로그 형식 (예시)
+### 실제 로그 (통합 테스트, MySQL 테스트 DB, 2026-12-05)
+
+성공: 조사
 
 ```text
-[GAME][before] exclude user=3 session=12 EXCLUDE clue=20 suspect=12 req=1a2b3c4d
-[GAME][after] exclude session=12 -> FAIL -10 처리
-[GAME] END action=EXCLUDE user=3 session=12 처리
-[GAME] session=12 user=3 EXCLUDE clue=20 suspect=12 -> FAIL -10 처리 (35ms)
+[GAME][before] investigate user=40 session=25 INVESTIGATE clue=23 req=b71dc1be
+[GAME][after] investigate session=25 -> SUCCESS +0 처리
+[GAME] END action=INVESTIGATE user=40 session=25 처리
+[GAME] session=25 user=40 INVESTIGATE clue=23 -> SUCCESS +0 처리 (8ms)
 ```
 
-위는 코드의 형식으로 만든 예시입니다. **[확인 필요: 시연 때 실제 로그 화면을 캡처]**
+실패: 끝난 수사에 조사
+
+```text
+[GAME][before] investigate user=38 session=24 INVESTIGATE clue=21 req=a550ffed
+[GAME][error] investigate session=24 -> SESSION_ENDED
+[GAME] END action=INVESTIGATE user=38 session=24 처리
+[GAME] session=24 user=38 INVESTIGATE clue=21 -> SESSION_ENDED (1ms)
+```
+
+앞의 시각과 클래스 이름은 생략했습니다.
 
 ### 설계에서 신경 쓴 점
 - 로깅은 인자·반환값·예외를 **바꾸지 않습니다**
@@ -235,7 +246,7 @@ void replayExecution() { }
 
 **작업 방식:** 한 번에 기능 하나 → 브랜치 → 테스트 → 브라우저 확인 → `main` 병합. 미룬 항목은 `backend_design.md` 11장에 기록.
 
-**테스트:** 단위 307개, 통합(실제 MySQL) 137개, 실패·건너뜀 0.
+**테스트:** 단위 309개, 통합(실제 MySQL) 137개, 실패·건너뜀 0.
 - 사건 3개 모두 정답이 하나만 남는지 검사
 - 중복 클릭·동시 요청, 권한, 정답 비공개, 운영 Origin 검사
 - 테스트가 개발 DB를 건드리지 못하게 하는 안전장치
