@@ -45,7 +45,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
     void signupLoginMeLogout() throws Exception {
         signup("flow_user", PASSWORD)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.userId").isNumber())
                 .andExpect(jsonPath("$.loginId").value("flow_user"))
                 .andExpect(jsonPath("$.nickname").value("흐름탐정"))
@@ -61,7 +61,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
         String idBeforeLogin = session.getId();
         login(session, "flow_user", PASSWORD)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.loginId").value("flow_user"));
         assertThat(session.getId()).as("로그인하면 세션 ID가 바뀐다").isNotEqualTo(idBeforeLogin);
 
@@ -72,7 +72,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(get("/api/auth/me").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.nickname").value("흐름탐정"));
 
         mockMvc.perform(post("/api/auth/logout").session(session))

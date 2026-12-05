@@ -15,7 +15,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByLoginId(String loginId);
 
     /** 아직 기록이 없을 때만 채운다. 동시에 호출해도 최초 시각이 남는다. */
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("update User u set u.tutorialCompletedAt = :now where u.id = :userId and u.tutorialCompletedAt is null")
     int markTutorialCompleted(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 }

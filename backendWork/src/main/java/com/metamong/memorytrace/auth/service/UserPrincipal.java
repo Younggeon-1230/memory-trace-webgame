@@ -1,6 +1,5 @@
 package com.metamong.memorytrace.auth.service;
 
-import com.metamong.memorytrace.auth.dto.UserResponse;
 import com.metamong.memorytrace.auth.entity.Role;
 import com.metamong.memorytrace.auth.entity.User;
 import java.io.Serial;
@@ -41,10 +40,6 @@ public class UserPrincipal implements UserDetails, CredentialsContainer {
     public static UserPrincipal from(User user) {
         return new UserPrincipal(user.getId(), user.getLoginId(), user.getNickname(), user.getRole(),
                 user.getPasswordHash());
-    }
-
-    public UserResponse toResponse() {
-        return new UserResponse(userId, loginId, nickname, role);
     }
 
     @Override

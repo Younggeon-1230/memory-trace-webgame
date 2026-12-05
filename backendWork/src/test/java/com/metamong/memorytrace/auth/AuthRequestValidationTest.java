@@ -114,11 +114,11 @@ class AuthRequestValidationTest {
     void acceptsBoundarySignup(String field, String value) throws Exception {
         Map<String, String> body = validSignup();
         body.put(field, value);
-        when(authService.signup(any())).thenReturn(new UserResponse(1L, "tester", "탐정", Role.USER));
+        when(authService.signup(any())).thenReturn(new UserResponse(1L, "tester", "탐정", Role.USER, false));
 
         send("/api/auth/signup", body)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.role").value("USER"));
     }
 
@@ -126,7 +126,7 @@ class AuthRequestValidationTest {
     void nicknameIsStripped() throws Exception {
         Map<String, String> body = validSignup();
         body.put("nickname", "  꼬마탐정  ");
-        when(authService.signup(any())).thenReturn(new UserResponse(1L, "tester", "꼬마탐정", Role.USER));
+        when(authService.signup(any())).thenReturn(new UserResponse(1L, "tester", "꼬마탐정", Role.USER, false));
 
         send("/api/auth/signup", body).andExpect(status().isCreated());
 

@@ -60,7 +60,7 @@ public class AuthController {
         // Spring Security 6은 자동으로 저장하지 않는다. 빠뜨리면 다음 요청이 401이 된다
         securityContextRepository.saveContext(context, request, response);
 
-        return ((UserPrincipal) authentication.getPrincipal()).toResponse();
+        return authService.currentUser(((UserPrincipal) authentication.getPrincipal()).getUserId());
     }
 
     /** 세션 무효화, SecurityContext 삭제, 세션 쿠키 만료. 비로그인 요청은 Security가 401로 막는다. */
@@ -74,6 +74,6 @@ public class AuthController {
 
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal UserPrincipal principal) {
-        return principal.toResponse();
+        return authService.currentUser(principal.getUserId());
     }
 }

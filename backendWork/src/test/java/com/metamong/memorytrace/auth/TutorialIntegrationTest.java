@@ -1,7 +1,9 @@
 package com.metamong.memorytrace.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.metamong.memorytrace.auth.entity.User;
@@ -38,6 +40,7 @@ class TutorialIntegrationTest extends IntegrationTestSupport {
         User user = users.saveAndFlush(
                 User.signUp("tutorial_user", "not-used-in-this-test", "연습탐정", LocalDateTime.of(2026, 12, 5, 9, 0)));
         assertThat(completedAt(user)).isNull();
+        expectCompleted(user, false);
 
         complete(user);
         assertThat(completedAt(user)).isNotNull();
@@ -46,11 +49,19 @@ class TutorialIntegrationTest extends IntegrationTestSupport {
         complete(user);
 
         assertThat(completedAt(user)).isEqualTo(LocalDateTime.of(2026, 12, 1, 10, 0));
+        // 로그인할 때의 세션 값이 아니라 DB의 현재 값을 보낸다
+        expectCompleted(user, true);
     }
 
     @Test
     void anonymousIsRejected() throws Exception {
         mockMvc.perform(post(PATH)).andExpect(status().isUnauthorized());
+    }
+
+    private void expectCompleted(User user, boolean expected) throws Exception {
+        mockMvc.perform(get("/api/auth/me").with(SecurityMockMvcRequestPostProcessors.user(UserPrincipal.from(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tutorialCompleted").value(expected));
     }
 
     private void complete(User user) throws Exception {
