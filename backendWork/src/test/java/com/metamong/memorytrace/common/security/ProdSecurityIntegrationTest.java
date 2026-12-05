@@ -25,6 +25,7 @@ class ProdSecurityIntegrationTest extends ProdServerSupport {
         assertThat(userCount()).isZero();
         assertThat(post("/api/auth/login", LOGIN, "http://evil.test", null).statusCode()).isEqualTo(403);
         assertThat(post("/api/auth/logout", "", null, null).statusCode()).isEqualTo(403);
+        assertThat(post("/api/me/tutorial/complete", "", null, null).statusCode()).isEqualTo(403);
     }
 
     @Test

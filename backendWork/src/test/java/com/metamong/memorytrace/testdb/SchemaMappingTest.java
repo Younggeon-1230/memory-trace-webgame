@@ -123,7 +123,7 @@ class SchemaMappingTest {
         assertThat(schema).hasSize(12);
         // 파서가 컬럼을 놓쳐도 통과하지 않도록 스키마의 전체 컬럼 수를 고정한다
         assertThat(schema.values().stream().flatMap(TreeSet::stream).filter(line -> line.startsWith("col ")))
-                .hasSize(100);
+                .hasSize(101);
         assertThat(entities.keySet()).isEqualTo(schema.keySet());
         schema.forEach((table, expected) ->
                 assertThat(entities.get(table)).as("table %s", table).isEqualTo(expected));

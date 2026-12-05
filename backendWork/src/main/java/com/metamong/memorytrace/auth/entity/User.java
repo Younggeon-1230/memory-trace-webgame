@@ -43,6 +43,10 @@ public class User {
     @Column(name = "role", nullable = false, length = 10)
     private Role role;
 
+    /** 튜토리얼을 마쳤거나 건너뛴 최초 시각. null이면 아직이다 (docs/tutorial_design.md 2) */
+    @Column(name = "tutorial_completed_at")
+    private LocalDateTime tutorialCompletedAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

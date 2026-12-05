@@ -9,6 +9,7 @@ CREATE TABLE users (
     password_hash  VARCHAR(100) NOT NULL,
     nickname       VARCHAR(20)  NOT NULL,
     role           VARCHAR(10)  NOT NULL DEFAULT 'USER',
+    tutorial_completed_at DATETIME NULL,               -- 튜토리얼을 마쳤거나 건너뛴 최초 시각
     created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id),
     UNIQUE KEY uk_users_login_id (login_id),
