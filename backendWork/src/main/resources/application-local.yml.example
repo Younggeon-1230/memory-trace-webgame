@@ -5,3 +5,7 @@ spring:
     url: jdbc:mysql://localhost:3306/metamong_case?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul
     username: 사용자_이름
     password: 비밀번호
+
+# 개발 서버는 이 PC에서만 접속받는다.
+server:
+  address: 127.0.0.1

@@ -3,7 +3,7 @@
 Spring Boot 3.5.16 · Java 17(컴파일 대상) · Gradle 9.9.3(wrapper) · MySQL 8.0.16 이상
 설계는 [`../docs/backend_design.md`](../docs/backend_design.md)를 따릅니다.
 
-> 현재 구현: 11장 **2-6**(인증, 사건 목록, 수사 시작·이어하기, 게임 상태 조회, 현장 조사, 추론 단서 자동 생성, 조사 재전송의 재생, 게임 행동 로깅 AOP)까지. 조사 로그는 `[GAME]`으로 시작합니다. 3-1의 판정기 7종과 점수·등급 계산, 3-2의 사건 검증기를 만들었습니다. 서버는 시작할 때 모든 사건을 검증해 `validation_status`를 갱신하며, 로그는 `[CaseValidator]`로 시작합니다. 3-3의 증거 배제 API, 3-4의 지목·결과 API를 만들었습니다. 기록(마이페이지) API는 아직 없습니다. 조사·배제·지목은 같은 requestId의 재전송을 다시 실행하지 않고 처음 결과를 돌려줍니다(`state`는 현재 상태).
+> 현재 구현: 11장 **2-6**(인증, 사건 목록, 수사 시작·이어하기, 게임 상태 조회, 현장 조사, 추론 단서 자동 생성, 조사 재전송의 재생, 게임 행동 로깅 AOP)까지. 조사 로그는 `[GAME]`으로 시작합니다. 3-1의 판정기 7종과 점수·등급 계산, 3-2의 사건 검증기를 만들었습니다. 서버는 시작할 때 모든 사건을 검증해 `validation_status`를 갱신하며, 로그는 `[CaseValidator]`로 시작합니다. 3-3의 증거 배제 API, 3-4의 지목·결과 API, 4-1의 마이페이지 기록 API(`/api/me/*`)를 만들었습니다. 운영 보안 설정(4-2)이 없으므로 아직 배포하지 않습니다. 조사·배제·지목은 같은 requestId의 재전송을 다시 실행하지 않고 처음 결과를 돌려줍니다(`state`는 현재 상태).
 
 ## 1. JDK
 
@@ -38,6 +38,13 @@ ALTER TABLE case_file
 UPDATE case_file SET subtitle = '초자연 현상의 정체를 밝혀라' WHERE case_code = 'CASE01';
 UPDATE case_file SET subtitle = '화재의 시작점을 추적하라'     WHERE case_code = 'CASE02';
 UPDATE case_file SET subtitle = '남겨진 발자국의 모순을 풀어라' WHERE case_code = 'CASE03';
+```
+
+서버가 쓰는 계정은 관리자 계정과 따로 만들고 개발 DB의 읽기·쓰기 권한만 줍니다(테이블은 위처럼 관리자가 만듭니다). 관리자 계정으로 실행하며, `<비밀번호>`는 본인 값으로 바꿉니다.
+
+```sql
+CREATE USER IF NOT EXISTS 'metamong_app'@'localhost' IDENTIFIED BY '<비밀번호>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `metamong\_case`.* TO 'metamong_app'@'localhost';
 ```
 
 접속 정보는 `src/main/resources/application-local.yml.example`을 같은 폴더의 `application-local.yml`로 복사해 채웁니다.

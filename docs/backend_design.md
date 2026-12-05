@@ -104,9 +104,9 @@ com.metamong.memorytrace
 | `common` | `SecurityConfig`, `AuthenticationBeanConfig`, `SecurityErrorWriter`, `OriginCheckFilter`(prod 전용), `OriginProperties`, `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, `ClockConfig`, `JacksonConfig`(날짜 형식), `JudgeConfig`(판정기 빈), `SpaWebConfig`(10장), `ErrorCode`, `ApiException`와 하위 예외(8장), `GlobalExceptionHandler`, `ErrorResponse`, `PageResponse` |
 | `auth` | `AuthController`, `AuthService`, `UserRepository`, `User`, `Role`, `UserPrincipal`, `CustomUserDetailsService`, `MaxUtf8Bytes`, `MaxUtf8BytesValidator`, `SignupRequest`, `LoginRequest`, `UserResponse` |
 | `pokemon` | `Pokemon`, `PokemonTrait`, `TraitSourceType`, `PokemonRepository`, `PokemonTraitRepository`, `PokemonProfileMapper` |
-| `cases` | `CaseController`, `CaseQueryService`, `CaseSummaryResponse`, `CaseFile`, `ValidationStatus`, `CaseSuspect`, `EvidenceRule`, `Clue`, `CluePrerequisite`, `ClueKind`, `RuleSourceType`, 각 Repository, `validation/`: `CaseValidationGate`, `CaseValidationService`, `CaseValidationResultWriter`, `CaseValidator`, `CaseDefinition`(검증 입력 값 객체), `CaseDefinitionLoader`, `IntegrityChecks`, `LogicChecks`, `ValidationViolation` |
+| `cases` | `CaseController`, `CaseQueryService`, `CaseSummaryResponse`, `CaseFile`, `ValidationStatus`, `CaseSuspect`, `EvidenceRule`, `Clue`, `CluePrerequisite`, `ClueKind`, `RuleSourceType`, 각 Repository, `validation/`: `CaseValidationGate`, `CaseValidationService`, `CaseValidationResultWriter`, `CaseValidator`, `CaseDefinition`(검증 입력 값 객체), `CaseDefinitionLoader`, `ValidationViolation` |
 | `judge` | `ConditionType`, `ExclusionJudge`, `HasTypeJudge`, `NotTypeJudge`, `MaxHeightJudge`, `MaxWeightJudge`, `ShapeIsJudge`, `ColorIsJudge`, `NotTraitJudge`, `JudgeRegistry`, `PokemonProfile`, `ConditionValues` |
-| `game` | `SessionController`, `GameActionController`, `SessionService`, `SessionStartFacade`, `GameActionFacade`, `logging/`(`LogGameAction`, `GameActionLoggingAspect`), `GameActionRequest`, `InvestigationService`, `ExclusionService`, `AccusationService`, `ActionGuard`(공통 검사), `ActionOutcome`(처리 완료 / 이미 처리됨), `ActionReplayService`(별도 빈), `InferenceService`, `ScorePolicy`, `ActionMessages`, `GameStateAssembler`, `ResultService`, `PlaySession`, `SessionClue`, `SessionSuspect`, `SessionAction`, Enum(`SessionStatus`, `Grade`, `SuspectStatus`, `ActionType`, `ActionResult`), 각 Repository, DTO(4장) |
+| `game` | `SessionController`, `GameActionController`, `SessionService`, `SessionStartFacade`, `GameActionFacade`, `logging/`(`LogGameAction`, `GameActionLoggingAspect`), `GameActionRequest`, `InvestigationService`, `ExclusionService`, `AccusationService`, `ActionGuard`(공통 검사), `ActionOutcome`(처리 완료 / 이미 처리됨), `ActionReplayService`(별도 빈), `InferenceService`, `ScorePolicy`, `ActionMessages`, `GameStateAssembler`, `SessionResultService`, `PlaySession`, `SessionClue`, `SessionSuspect`, `SessionAction`, Enum(`SessionStatus`, `Grade`, `SuspectStatus`, `ActionType`, `ActionResult`), 각 Repository, DTO(4장) |
 | `record` | `MyRecordController`, `MyRecordService`, `MyRecordQueryRepository`, `SessionRecordResponse`, `CaseRecordSummaryResponse`, `ActionLogResponse` |
 
 ### 역할 경계
@@ -1237,6 +1237,17 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | 4-2 | 운영 보안 설정 (`prod` Origin 검사, 쿠키) | T27, T28 |
 | 4-3 | 빌드 통합, SPA 처리 | T29~T31 |
 | 4-4 | 배포 | HTTP에서 쿠키 속성(`Secure` 없음)과 로그인 유지, `/play/{id}` 새로고침, `/api` 실호출, CASE 3 완주 |
+
+**진행 상황 (2026-12-05):** 4-1 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 132개가 실패·건너뜀 없이 통과했습니다. `bootRun`(8081)이 정상 시작했고 비로그인 `GET /api/me/summary`는 401이었습니다. 마이페이지 화면은 **사람이 브라우저에서** 확인했다고 전달받았습니다(증빙과 백엔드 로그는 확인하지 않음).
+
+- **구현:** `record` 패키지의 `MyRecordController`·`MyRecordService`·`MyRecordQueryRepository`와 응답 DTO 3개, `common/web/PageResponse`(4.12~4.14). API 명세·DB 스키마·프론트는 바꾸지 않았습니다. 요약의 비공개 사건은 진행 중 수사만 있어도 포함합니다(D17의 "내 기록").
+- **이유:** 게임 처리와 조회를 분리했습니다. 목록의 단서 수는 페이지의 수사·사건 ID로 한 번에 집계합니다. 최고 기록의 기준은 사건 목록과 같습니다.
+- **확인:** `MyRecordIntegrationTest`(`game` 테스트 패키지) — 요약·목록·페이지·잘못된 조회 값 400, 타임라인의 순서와 필드, 진행 중 409, 계정 분리, T33-c.
+- **함께 정리:** `application-local.yml.example`에 `server.address: 127.0.0.1`, README에 개발 계정 권한, 2장의 클래스 이름을 코드에 맞춤.
+
+**4-1에서 미룬 항목**
+
+- 사건·수사 수가 늘어도 마이페이지의 쿼리 수가 늘지 않는지 확인하는 테스트. 요약은 내 수사 전부를 한 번에 읽습니다.
 
 **1-1에서 미룬 항목**
 
