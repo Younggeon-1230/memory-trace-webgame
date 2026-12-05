@@ -164,7 +164,7 @@ com.metamong.memorytrace
 표기: `컬럼 → 필드: 타입`. `?`는 NULL 가능. 연관은 모두 `@ManyToOne(fetch = LAZY)` **단방향**입니다.
 
 **1. `users` → `User`**
-`user_id→id: Long` · `login_id→loginId: String(30)` · `password_hash→passwordHash: String(100)` · `nickname→nickname: String(20)` · `role→role: Role(10)` · `created_at→createdAt: LocalDateTime`
+`user_id→id: Long` · `login_id→loginId: String(30)` · `password_hash→passwordHash: String(100)` · `nickname→nickname: String(20)` · `role→role: Role(10)` · `tutorial_completed_at→tutorialCompletedAt?: LocalDateTime` · `created_at→createdAt: LocalDateTime`
 UNIQUE `uk_users_login_id(login_id)`
 
 **2. `pokemon` → `Pokemon`**
@@ -254,7 +254,8 @@ UNIQUE `uk_action_request(request_id)`, `uk_action_dedup(session_id, dedup_key)`
 
 - 요청 `SignupRequest`: `loginId`(`@NotBlank`, `@Pattern ^[a-z0-9_]{4,30}$`), `password`(`@NotBlank`, `@Size 8~64`, UTF-8 72바이트 이하 커스텀 검증 `[D6]`)
   - 72바이트 초과 메시지: `비밀번호가 너무 깁니다. 한글·특수 문자는 글자당 여러 바이트를 차지합니다.`, `nickname`(`@NotBlank`, trim 후 `@Size 2~20`)
-- 응답 `UserResponse`: `userId, loginId, nickname, role`
+- 응답 `UserResponse`: `userId, loginId, nickname, role, tutorialCompleted`. 로그인과 `me`는 세션이 아닌 DB에서 읽음
+- `POST /api/me/tutorial/complete` → 204 (`TutorialController` → `TutorialService`). 기록이 없을 때만 시각을 채움
 - 처리: 아이디 중복 확인 → BCrypt 해시 → 저장(role USER). 동시 가입으로 `uk_users_login_id` 위반이 나도 409 `LOGIN_ID_TAKEN`. 자동 로그인하지 않음.
 - 금지: `password`, `passwordHash`
 
@@ -1013,7 +1014,7 @@ Gradle 태스크로 묶되 `-PwithFrontend`를 줄 때만 프론트를 빌드합
 
 ### 10.4 SPA 새로고침
 
-React 라우트: `/`, `/login`, `/signup`, `/cases`, `/play/{id}`, `/result/{id}`, `/mypage`. `SpaWebConfig`의 리소스 리졸버로 처리합니다.
+React 라우트: `/`, `/login`, `/signup`, `/cases`, `/play/{id}`, `/result/{id}`, `/mypage`, `/tutorial`. `SpaWebConfig`의 리소스 리졸버로 처리합니다.
 
 | 요청 | 응답 |
 |---|---|
@@ -1297,6 +1298,16 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 12/11 CASE 1·2 이미지·좌표(D24. SQL 수정 후 재시작 → 검증 통과 확인. 검증에서 꺼졌다면 7.4 복구 절차. CASE 1·2 좌표는 실제 이미지에 맞는지 확인 필요) / 12/12 전체 QA 후 기능 동결 / 12/13 시연 준비.
 
 **CASE 1·2 이미지·좌표 완료 (2026-12-05):** 현장 이미지 2장을 추가하고 `02_sample.sql`의 clue_id 1~8, 10~16 클릭 영역을 이미지에 맞췄습니다. 개발 DB에는 같은 값의 UPDATE를 사람이 실행했습니다. 좌표 반영 뒤 `test` 295개, `integrationTest` 135개가 실패·건너뜀 없이 통과했고, 임시 서버(8081) 시작 때 세 사건이 `PASS`였습니다. 브라우저 화면 2장에서 8곳·7곳이 그림의 물건 위에 있고 현장 단서가 모두 수집되는 것을 확인했습니다. CASE 1·2의 배제·지목·결과는 브라우저에서 확인하지 않았습니다. 브라우저 임시 서버(`frontendWork/src/api/mock/data.ts`)의 CASE 1·2 좌표는 예전 값입니다.
+
+그 뒤 CASE 1·2의 완주와 이미 제출한 추리의 재제출 차단을 **사람이 브라우저에서** 확인했다고 전달받았습니다.
+
+**튜토리얼 (2026-12-05, `docs/tutorial_design.md`):** 처음 로그인하면 연습 사건 `/tutorial`을 진행합니다. 건너뛰기와 "게임 방법" 메뉴의 다시 보기가 있습니다.
+
+- **구현:** `users.tutorial_completed_at`, `POST /api/me/tutorial/complete`, 사용자 응답의 `tutorialCompleted`, 프론트 `TutorialPage`·`components/tutorial`·`tutorial/tutorialData.ts`. `GamePage`·사건 검증기·게임 API는 바꾸지 않았습니다.
+- **설계 이유(기능 실행 위치):** 실제 사건의 판정은 점수·기록·정답의 무결성 때문에 서버에서 합니다. 튜토리얼은 기록을 만들지 않는 학습용이라 브라우저에서 판정하고, 처리 여부만 계정에 저장합니다.
+- **확인:** `TutorialIntegrationTest`, `ProdSecurityIntegrationTest`(Origin 없는 완료 요청 403), 스키마 매핑 테스트. 화면은 `tutorial_design.md` 14장 순서로 브라우저에서 확인합니다.
+- **DB 설계서 변경 이력(11/30 제출본 대비):** 사용자 테스트 결과 신규 사용자가 조사·배제·지목의 관계를 바로 이해하기 어렵다는 문제가 확인되었다. 이에 최초 로그인 시 체험형 튜토리얼을 추가했고, 계정별 온보딩 완료 여부를 유지하기 위해 `users.tutorial_completed_at` 컬럼을 후속 추가하였다. 제출용 ERD(`erd_final.png`)에는 아직 반영하지 않았습니다.
+- **기존 DB 적용:** `ALTER TABLE metamong_case.users ADD COLUMN tutorial_completed_at DATETIME NULL AFTER role;`
 
 ---
 

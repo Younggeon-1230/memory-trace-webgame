@@ -82,7 +82,7 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 // 요청
 { "loginId": "detective01", "password": "pass1234!", "nickname": "꼬마탐정" }
 // 201 응답
-{ "userId": 2, "loginId": "detective01", "nickname": "꼬마탐정", "role": "USER" }
+{ "userId": 2, "loginId": "detective01", "nickname": "꼬마탐정", "role": "USER", "tutorialCompleted": false }
 ```
 
 검증 **[확정]**: loginId 4~30자 영문 소문자·숫자·`_`, password 8~64자이면서 UTF-8 72바이트 이하(BCrypt 한계), nickname 앞뒤 공백 제거 후 2~20자. 가입 후 자동 로그인하지 않음.
@@ -96,6 +96,12 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 ### `GET /api/auth/me` — 현재 로그인 사용자
 
 `200` 사용자 정보 / `401`. 프론트는 첫 화면 진입 시 이 API로 로그인 상태를 확인한다.
+
+`tutorialCompleted`는 로그인과 이 API에서 DB의 현재 값을 보낸다. 로그인 성공 때 `false`면 프론트가 `/tutorial`로 이동한다.
+
+### `POST /api/me/tutorial/complete` — 튜토리얼 완료·건너뛰기 → `204`
+
+본문 없음. 완료와 건너뛰기가 같은 API를 쓴다. 이미 기록이 있으면 최초 시각을 유지하고 `204`. 비로그인 `401`. 연습 사건의 진행·판정은 브라우저에서 하며 게임 기록을 만들지 않는다 (`docs/tutorial_design.md`).
 
 ---
 
@@ -368,6 +374,7 @@ FAILED 세션에서도 정답·진상을 공개한다 **[확정]**
 | POST | `/api/auth/login` | 로그인 | ✕ |
 | POST | `/api/auth/logout` | 로그아웃 | ○ |
 | GET | `/api/auth/me` | 현재 사용자 | ○ |
+| POST | `/api/me/tutorial/complete` | 튜토리얼 완료·건너뛰기 | ○ |
 | GET | `/api/cases` | 사건 목록 + 내 진행 상태 | ○ |
 | POST | `/api/cases/{caseId}/sessions` | 수사 시작/이어하기 | ○ |
 | GET | `/api/sessions/{sessionId}` | 게임 상태 | ○ |

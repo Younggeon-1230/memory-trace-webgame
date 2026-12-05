@@ -179,7 +179,7 @@ MySQL 8.0.16 이상, utf8mb4, InnoDB. 모든 테이블 단일 대리 PK, 연결 
 
 | 영역 | 테이블 | 주요 컬럼 |
 |---|---|---|
-| 회원 | users | user_id PK, login_id UK, password_hash(BCrypt), nickname, role(USER/ADMIN), created_at |
+| 회원 | users | user_id PK, login_id UK, password_hash(BCrypt), nickname, role(USER/ADMIN), tutorial_completed_at NULL, created_at |
 | 포켓몬 | pokemon | pokemon_id PK(전국도감 번호), name_en UK, name_ko, height_dm, weight_hg, type1, type2, color, shape, sprite_path, synced_at |
 | 포켓몬 | pokemon_trait | trait_id PK, pokemon_id FK, trait_code, description, source_type(POKEDEX/CASE_RULE), source_text, source_version, is_judgment / UK(pokemon_id, trait_code) |
 | 사건 | case_file | case_id PK, case_code UK, title, subtitle, briefing, scene_image_path, answer_pokemon_id FK→pokemon, truth_text, motive_text, twist_text, display_order, is_enabled, validation_status(PENDING/VALID/INVALID), validated_at |
