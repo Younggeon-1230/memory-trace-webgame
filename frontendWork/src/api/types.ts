@@ -5,6 +5,8 @@ export type User = {
   loginId: string
   nickname: string
   role: 'USER' | 'ADMIN'
+  /** 튜토리얼을 마쳤거나 건너뛰었는지 (계정 기준) */
+  tutorialCompleted: boolean
 }
 
 export type SessionStatus = 'IN_PROGRESS' | 'SOLVED' | 'FAILED'
@@ -155,6 +157,7 @@ export interface GameApi {
   login(body: { loginId: string; password: string }): Promise<User>
   logout(): Promise<void>
   me(): Promise<User>
+  completeTutorial(): Promise<void>
   getCases(): Promise<CaseSummary[]>
   startSession(caseId: number): Promise<GameState>
   getSession(sessionId: number): Promise<GameState>

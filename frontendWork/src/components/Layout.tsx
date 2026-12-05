@@ -63,8 +63,9 @@ export function RequireAuth() {
 }
 
 export function GuestOnly() {
-  const { user, ready } = useAuth()
+  const { user, ready, landing } = useAuth()
   if (!ready) return <div className="page-loading">수사 기록을 불러오는 중…</div>
-  if (user) return <Navigate to="/cases" replace />
+  // 로그인 직후에는 이 이동이 로그인 화면의 이동보다 먼저 일어날 수 있으므로 같은 목적지를 쓴다
+  if (user) return <Navigate to={landing ?? '/cases'} replace />
   return <Outlet />
 }

@@ -37,6 +37,7 @@ export const httpApi: GameApi = {
   login: (body) => request('POST', '/auth/login', body),
   logout: () => request('POST', '/auth/logout'),
   me: () => request('GET', '/auth/me'),
+  completeTutorial: () => request('POST', '/me/tutorial/complete'),
   getCases: () => request('GET', '/cases'),
   startSession: (caseId) => request('POST', `/cases/${caseId}/sessions`),
   getSession: (id) => request('GET', `/sessions/${id}`),

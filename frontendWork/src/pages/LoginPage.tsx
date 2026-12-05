@@ -19,8 +19,7 @@ export default function LoginPage() {
     setBusy(true)
     setError('')
     try {
-      await login(loginId.trim(), password)
-      navigate(state?.from ?? '/cases', { replace: true })
+      navigate(await login(loginId.trim(), password, state?.from), { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '로그인하지 못했습니다.')
     } finally {

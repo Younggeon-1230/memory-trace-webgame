@@ -33,7 +33,7 @@ type Db = {
 
 const KEY = 'memory-trace-mock-db-v1'
 const seed = (): Db => ({
-  users: [{ userId: 1, loginId: 'detective01', password: 'pass1234!', nickname: '꼬마탐정', role: 'USER' }],
+  users: [{ userId: 1, loginId: 'detective01', password: 'pass1234!', nickname: '꼬마탐정', role: 'USER', tutorialCompleted: false }],
   currentUserId: null, sessions: [], sessionClues: [], sessionSuspects: [], actions: [], responses: {},
 })
 
@@ -61,7 +61,8 @@ const poke = (id: number) => pokemon.find((p) => p.id === id) as Pokemon
 const clueById = (id: number) => clues.find((c) => c.clueId === id)
 const ruleById = (id: number) => rules.find((r) => r.ruleId === id) as RuleRow
 const suspectsOf = (caseId: number) => caseSuspects.filter((s) => s.caseId === caseId).sort((a, b) => a.order - b.order)
-const publicUser = ({ password: _pw, ...u }: UserRow): User => u
+// 튜토리얼 필드가 생기기 전에 저장한 회원은 아직 하지 않은 것으로 본다
+const publicUser = ({ password: _pw, ...u }: UserRow): User => ({ ...u, tutorialCompleted: Boolean(u.tutorialCompleted) })
 
 /** 용의자가 규칙 조건을 만족하지 못하면 true (= 배제 성공). project_context.md 판정 계산표 그대로 */
 function excludes(rule: RuleRow, p: Pokemon): boolean {
@@ -205,7 +206,7 @@ export const mockApi: GameApi = {
     if (new TextEncoder().encode(password).length > 72) throw new ApiError(400, 'VALIDATION_ERROR', '비밀번호가 너무 깁니다. 한글·특수 문자는 글자당 여러 바이트를 차지합니다.')
     if (nickname.trim().length < 2 || nickname.trim().length > 20) throw new ApiError(400, 'VALIDATION_ERROR', '닉네임은 2~20자입니다.')
     if (db.users.some((u) => u.loginId === loginId)) throw new ApiError(409, 'LOGIN_ID_TAKEN', '이미 사용 중인 아이디입니다.')
-    const user: UserRow = { userId: nextId(db.users, 'userId'), loginId, password, nickname: nickname.trim(), role: 'USER' }
+    const user: UserRow = { userId: nextId(db.users, 'userId'), loginId, password, nickname: nickname.trim(), role: 'USER', tutorialCompleted: false }
     db.users.push(user)
     save(db)
     return publicUser(user)
@@ -231,6 +232,13 @@ export const mockApi: GameApi = {
   async me() {
     await delay()
     return publicUser(currentUser(load()))
+  },
+
+  async completeTutorial() {
+    await delay()
+    const db = load()
+    currentUser(db).tutorialCompleted = true
+    save(db)
   },
 
   async getCases() {
