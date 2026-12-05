@@ -2,9 +2,13 @@ package com.metamong.memorytrace.cases.repository;
 
 import com.metamong.memorytrace.cases.entity.CaseFile;
 import com.metamong.memorytrace.cases.entity.ValidationStatus;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface CaseFileRepository extends JpaRepository<CaseFile, Long> {
 
@@ -20,6 +24,12 @@ public interface CaseFileRepository extends JpaRepository<CaseFile, Long> {
     default Optional<CaseFile> findPublishedById(Long caseId) {
         return findByIdAndEnabledTrueAndValidationStatus(caseId, ValidationStatus.VALID);
     }
+
+    /** 검증 결과 반영 (D26). 엔티티를 저장하면 is_enabled까지 UPDATE되므로 두 컬럼만 바꾼다. */
+    @Modifying
+    @Query("update CaseFile c set c.validationStatus = :status, c.validatedAt = :validatedAt where c.id = :caseId")
+    void updateValidation(@Param("caseId") Long caseId, @Param("status") ValidationStatus status,
+                          @Param("validatedAt") LocalDateTime validatedAt);
 
     /** findPublished()를 통해서만 부른다. */
     List<CaseFile> findByEnabledTrueAndValidationStatusOrderByDisplayOrderAscIdAsc(ValidationStatus status);

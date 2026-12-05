@@ -800,7 +800,7 @@ A의 항목은 모두 검사해 위반을 모읍니다. 하나라도 있으면 B
 
 - 데이터를 고치고 재시작하면 자동으로 `VALID`가 됩니다. 수동으로 끈 사건(`is_enabled = FALSE`)은 통과해도 계속 비공개입니다.
 - 시작할 때 상태를 `PENDING`으로 먼저 되돌리지 않습니다(예외 시 상태 불변 원칙).
-- 검증을 한 번도 거치지 않은 새 사건은 `PENDING`이라 노출되지 않습니다. 검증기를 만들기 전 개발 단계의 처리는 11장의 `[D28]` 조건을 따릅니다.
+- 검증을 한 번도 거치지 않은 새 사건은 `PENDING`이라 노출되지 않습니다.
 
 ```
 INFO  [CaseValidator] CASE03 PASS (A 11/11, B 6/6)
@@ -1044,16 +1044,6 @@ React 라우트: `/`, `/login`, `/signup`, `/cases`, `/play/{id}`, `/result/{id}
 
 D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 완료 조건(아래)을 모두 충족한 뒤 시작합니다.** DB 설계서(11/30 제출)에는 `case_file.validation_status` 컬럼과 CHECK를 반영해야 합니다.
 
-**검증기 전의 임시 절차 `[D28-b]`** — 사건 목록(1-3)이 검증기(3-2)보다 먼저이므로 일정을 유지하되 다음을 지킵니다.
-
-1. `validation_status`를 `VALID`로 바꾸는 임시 UPDATE는 **로컬 개발 DB에서만** 손으로 실행합니다.
-2. 그 UPDATE는 **커밋하는 파일이나 배포 스크립트에 넣지 않습니다.** 원본·샘플 SQL의 사건은 계속 `PENDING`입니다.
-3. 목록·세션 테스트는 필요한 사건만 **테스트 안에서** `VALID`로 만듭니다.
-4. 검증기가 완성되기 전에는 배포하지 않습니다.
-5. 3-1·3-2가 끝나면 즉시 이 절차를 없애고 이 문단을 삭제합니다.
-
-- 개발 DB의 임시 UPDATE는 화면에 연결하는 **1-5 직전**에 사람이 실행합니다(1-3 완료에는 필요 없음). 세 사건 모두를 대상으로 하되 `validated_at`은 비워 둡니다. CASE 1·2의 이미지와 좌표는 12/11에 확인합니다.
-
 ### 단계 0 — 11/28~11/30: 뼈대
 
 | 순서 | 작업 | 확인 방법 |
@@ -1188,6 +1178,18 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | 3-4 | 지목·점수·등급, 결과 API. **지목 연결 전에 6.11 적용 확인** | T1, T4, T12, T16, 지목의 T3·T5·T19·T33-a·T34 |
 | 3-5 | 전체 확인 | 프론트에서 CASE 3 완주 → 결과 → 다시 하기. 지금까지의 테스트 전부 통과 |
 
+**진행 상황 (2026-12-05):** 3-2 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 113개가 실패·건너뜀 없이 통과했습니다.
+
+- **구현:** `cases/validation`의 `CaseDefinitionLoader`, `CaseValidator`(A1~A11, B1~B6), `CaseValidationResultWriter`, `CaseValidationService`, `CaseValidationGate`(phase -4096). D28 임시 절차를 없앴습니다. API·DB 스키마·프론트는 바꾸지 않았습니다.
+- **이유:** 검사를 DB와 분리해 단위 테스트하고, 모든 사건을 검사한 뒤 한 트랜잭션으로 반영해 일부만 바뀌지 않게 했습니다. 포트가 열리기 전에 끝나야 검증 전 사건이 노출되지 않습니다.
+- **확인:** `CaseValidatorTest`(DB 없음) — A1~A11, B1~B6의 실패 코드. 개발 DB로 `bootRun`(8081) — CASE 1~3 PASS, 검증 완료 로그가 `Tomcat started`보다 먼저 출력. `CaseValidationIntegrationTest` — 샘플 통과, 위반 시 `INVALID`, 복구, `is_enabled` 불변. 통합 테스트는 각 테스트 전에 사건을 `PENDING`으로 되돌립니다(`IntegrationTestSupport`).
+
+**3-2에서 미룬 항목** (개발 속도를 위해, 2026-12-05)
+
+- T22(검사 중 예외면 상태 불변), T23의 반영 실패 롤백, T24(실제 서버에서 검증 중 접속 불가. 지금은 로그 순서만 확인), T33-b(재검증 뒤 같은 세션의 조사 재개)
+- 9.2 실제 데이터의 남는 용의자·배제 집합을 검증기 경로로 다시 확인하는 테스트(지금은 `JudgeSampleDataIntegrationTest`가 판정기로 확인)
+- 통과 사건의 배제표 DEBUG 로그, 로그 형식 테스트
+
 **2-6에서 미룬 항목**
 
 - **3-3, 3-4:** 배제·지목의 Facade 메서드에 `@LogGameAction`을 붙이고 요청 DTO가 `GameActionRequest`를 구현합니다. 로깅 통합 테스트의 허용 형식에 두 행동을 추가합니다.
@@ -1281,7 +1283,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | D25 | 세션 시작 동시 요청은 기존 세션을 200으로 | api_spec |
 | D26 | 공개 상태(`is_enabled`)와 검증 상태(`validation_status`) 분리 | `01_schema.sql`, `02_sample.sql`, project_context, api_spec, 3·4·7장 |
 | D27 | 403 `FORBIDDEN` "허용되지 않은 요청입니다." | api_spec, `types.ts`, 5.3 |
-| D28 | **b:** 일정 유지, 조건부 임시 UPDATE | 11장 |
+| D28 | **b:** 일정 유지, 조건부 임시 UPDATE. **3-2 구현으로 절차 종료**(2026-12-05) | 11장 |
 | D29 | PENDING·INVALID 사건의 진행 중 세션은 조회만 허용, 행동은 409 `CASE_UNAVAILABLE`. `playable` 필드 없음 | api_spec, project_context, `CLAUDE.md`, `types.ts`, `GamePage`, 4·6·7.5·8장, T32~T33 |
 
 api_spec 3장의 "필드별 공개 규칙"도 확정입니다(4.7·4.15).

@@ -4,7 +4,11 @@ import com.metamong.memorytrace.MemorytraceApplication;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -20,6 +24,22 @@ import org.springframework.test.context.DynamicPropertySource;
 public abstract class IntegrationTestSupport {
 
     private static boolean prepared;
+
+    @Autowired
+    private DataSource testDataSource;
+
+    /**
+     * 서버가 시작할 때 검증기가 샘플 사건을 VALID로 바꾼다. 각 테스트는 원본 SQL의 상태(PENDING)에서 시작한다.
+     * 읽기 전용 트랜잭션 테스트도 있으므로 테스트 트랜잭션과 별개의 연결에서 바로 commit한다.
+     */
+    @BeforeEach
+    void startFromPendingCases() throws SQLException {
+        try (Connection connection = testDataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            TestDatabaseGuard.verify(connection);
+            statement.executeUpdate("UPDATE case_file SET validation_status = 'PENDING', validated_at = NULL");
+        }
+    }
 
     /** commit한 테스트 데이터를 지우기 전에, 지울 바로 그 연결이 테스트 DB인지 확인한다 (9.4). */
     protected static void verifyTestDatabase(Connection connection) throws SQLException {
