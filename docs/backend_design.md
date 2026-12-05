@@ -690,10 +690,10 @@ project_context의 판정 계산표, mock의 `excludes()`와 일치합니다.
 | 어드바이스 | 하는 일 | 실제 로그 예 |
 |---|---|---|
 | `@Before` | 요청: 메서드, 사용자, 세션, 행동, 대상, requestId 앞 8자리 | `[GAME][before] investigate user=20 session=8 INVESTIGATE clue=23 req=52f4375c` |
-| `@AfterReturning` | 결과, 점수 변화, 처리/재생 | `[GAME][after] investigate session=8 -> SUCCESS +0 재생` |
-| `@AfterThrowing` | 오류 코드. `ApiException`은 코드(INFO), 그 밖은 예외 클래스 이름(WARN) | `[GAME][error] investigate session=7 -> SESSION_ENDED` |
-| `@After` | 성공·실패와 관계없는 종료 로그(finally). 처리/재생 | `[GAME] END action=INVESTIGATE user=20 session=8 처리` |
-| `@Around` | 처리 시간과 한 줄 요약 | `[GAME] session=8 user=20 INVESTIGATE clue=23 -> SUCCESS +0 처리 (39ms)` |
+| `@AfterReturning` | 결과, 점수 변화, 처리/재생 | `[GAME][afterReturning] investigate session=8 -> SUCCESS +0 재생` |
+| `@AfterThrowing` | 오류 코드. `ApiException`은 코드(INFO), 그 밖은 예외 클래스 이름(WARN) | `[GAME][afterThrowing] investigate session=7 -> SESSION_ENDED` |
+| `@After` | 성공·실패와 관계없는 종료 로그(finally). 처리/재생 | `[GAME][after] END action=INVESTIGATE user=20 session=8 처리` |
+| `@Around` | 처리 시간과 한 줄 요약 | `[GAME][around] session=8 user=20 INVESTIGATE clue=23 -> SUCCESS +0 처리 (39ms)` |
 | `@AfterReturning(replayExecution())` | 재생 서비스가 결과를 돌려주면 이번 행동을 재생으로 표시(로그 없음) | |
 
 **실행 순서** (같은 Aspect 안, Spring 5.2.7 이후 규칙)
@@ -707,7 +707,7 @@ project_context의 판정 계산표, mock의 `excludes()`와 일치합니다.
 | 5 | `@After` | `@After` | 항상 실행되는 종료 로그 |
 | 6 | `@Around` 종료 | `@Around` 종료 | 처리 시간과 한 줄 요약 |
 
-`END` 끝의 처리/재생은 재전송의 재생이었는지를 뜻합니다. 실패한 행동은 `처리`로 남고, 성공·실패는 바로 앞의 `[after]`·`[error]` 줄로 구분합니다.
+`END` 끝의 처리/재생은 재전송의 재생이었는지를 뜻합니다. 실패한 행동은 `처리`로 남고, 성공·실패는 바로 앞의 `[afterReturning]`·`[afterThrowing]` 줄로 구분합니다.
 
 **JoinPoint 사용:** `getSignature()`(`MethodSignature`)의 `getName()`으로 메서드 이름, `getParameterNames()`와 `getArgs()`로 `userId`·`sessionId`·요청 DTO를 찾습니다. `@Around`는 `ProceedingJoinPoint.proceed()`로 원래 메서드를 실행합니다. 인자 이름은 컴파일 옵션 `-parameters`(Spring Boot Gradle 플러그인이 추가)에 의존합니다.
 
@@ -1232,6 +1232,8 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 **3-5 완료 (2026-12-05), 단계 3 완료:** 백엔드를 최신 코드로 재시작한 뒤 CASE 03의 완주(배제 → 지목 → 결과 → 다시 하기)를 **사람이 브라우저에서** 확인했다고 전달받았습니다. 점수·등급 화면의 증빙과 백엔드 로그는 확인하지 않았습니다. 자동 테스트 결과는 위 3-4와 같습니다. CASE 1·2는 브라우저에서 확인하지 않았습니다.
 
 **`@After` 추가 (2026-12-05):** 평가 항목(Before/After 어드바이스)을 코드와 로그로 보이도록 `logEnd`를 추가했습니다(6.12). `test` 309개와 `integrationTest` 137개가 실패·건너뜀 없이 통과했고, 통합 테스트 로그에서 성공·실패의 실행 순서를 확인했습니다.
+
+**로그 태그 정리 (2026-12-05):** `[GAME]` 뒤의 태그를 어드바이스 이름(`before`, `afterReturning`, `afterThrowing`, `after`, `around`)과 맞췄습니다. 로그 문자열의 태그만 바꾸었고 동작은 같습니다. 위의 이전 기록에 나오는 로그는 바꾸기 전의 형식일 수 있습니다.
 
 **2-6에서 미룬 항목**
 

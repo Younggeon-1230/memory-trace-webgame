@@ -70,7 +70,7 @@ public class GameActionLoggingAspect {
             current.remove();
             safely(() -> {
                 Call call = Call.of(joinPoint, logGameAction);
-                log.info("[GAME] session={} user={} {} {} -> {} ({}ms)", call.sessionId(), call.userId(),
+                log.info("[GAME][around] session={} user={} {} {} -> {} ({}ms)", call.sessionId(), call.userId(),
                         call.actionType(), call.target(), execution.outcome, elapsedMillis);
             });
         }
@@ -89,7 +89,7 @@ public class GameActionLoggingAspect {
     public void logResponse(JoinPoint joinPoint, LogGameAction logGameAction, Object response) {
         safely(() -> {
             Call call = Call.of(joinPoint, logGameAction);
-            log.info("[GAME][after] {} session={} -> {}", call.method(), call.sessionId(),
+            log.info("[GAME][afterReturning] {} session={} -> {}", call.method(), call.sessionId(),
                     describeResult(response, current.get()));
         });
     }
@@ -100,9 +100,9 @@ public class GameActionLoggingAspect {
         safely(() -> {
             Call call = Call.of(joinPoint, logGameAction);
             if (failure instanceof ApiException) {
-                log.info("[GAME][error] {} session={} -> {}", call.method(), call.sessionId(), errorCode(failure));
+                log.info("[GAME][afterThrowing] {} session={} -> {}", call.method(), call.sessionId(), errorCode(failure));
             } else {
-                log.warn("[GAME][error] {} session={} -> {}", call.method(), call.sessionId(), errorCode(failure));
+                log.warn("[GAME][afterThrowing] {} session={} -> {}", call.method(), call.sessionId(), errorCode(failure));
             }
         });
     }
@@ -116,7 +116,7 @@ public class GameActionLoggingAspect {
     public void logEnd(JoinPoint joinPoint, LogGameAction logGameAction) {
         safely(() -> {
             Call call = Call.of(joinPoint, logGameAction);
-            log.info("[GAME] END action={} user={} session={} {}", call.actionType(), call.userId(),
+            log.info("[GAME][after] END action={} user={} session={} {}", call.actionType(), call.userId(),
                     call.sessionId(), handled(current.get()));
         });
     }

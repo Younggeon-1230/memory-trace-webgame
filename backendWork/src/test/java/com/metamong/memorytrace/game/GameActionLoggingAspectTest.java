@@ -74,9 +74,9 @@ class GameActionLoggingAspectTest {
         assertThat(messages()).hasSize(3);
         assertThat(messages().get(0))
                 .isEqualTo("[GAME][before] investigate user=5 session=2 INVESTIGATE clue=24 req=8f1c2a3b");
-        assertThat(messages().get(1)).isEqualTo("[GAME][after] investigate session=2 -> SUCCESS +0 처리");
+        assertThat(messages().get(1)).isEqualTo("[GAME][afterReturning] investigate session=2 -> SUCCESS +0 처리");
         assertThat(messages().get(2))
-                .matches("\\[GAME] session=2 user=5 INVESTIGATE clue=24 -> SUCCESS \\+0 처리 \\(\\d+ms\\)");
+                .matches("\\[GAME]\\[around] session=2 user=5 INVESTIGATE clue=24 -> SUCCESS \\+0 처리 \\(\\d+ms\\)");
         assertThat(messages()).noneMatch(line -> line.contains(SECRET) || line.contains(REQUEST_ID));
     }
 
@@ -108,7 +108,7 @@ class GameActionLoggingAspectTest {
         assertThat(facade.investigate(5L, 2L, request)).isSameAs(response);
 
         assertThat(messages().get(2)).contains("-> SUCCESS +0 재생 (");
-        assertThat(messages()).noneMatch(line -> line.contains("[GAME][error]"));
+        assertThat(messages()).noneMatch(line -> line.contains("[GAME][afterThrowing]"));
     }
 
     @Test
@@ -119,10 +119,10 @@ class GameActionLoggingAspectTest {
 
         assertThatThrownBy(() -> facade.investigate(5L, 2L, request)).isSameAs(failure);
 
-        assertThat(messages().get(1)).isEqualTo("[GAME][error] investigate session=2 -> SESSION_ENDED");
+        assertThat(messages().get(1)).isEqualTo("[GAME][afterThrowing] investigate session=2 -> SESSION_ENDED");
         assertThat(logs.list.get(1).getLevel()).isEqualTo(Level.INFO);
         assertThat(messages().get(2)).contains("-> SESSION_ENDED (");
-        assertThat(messages()).noneMatch(line -> line.contains("[GAME][after]")
+        assertThat(messages()).noneMatch(line -> line.contains("[GAME][afterReturning]")
                 || line.contains(failure.getMessage()));
     }
 
@@ -136,7 +136,7 @@ class GameActionLoggingAspectTest {
         assertThatThrownBy(() -> facade.investigate(5L, 2L, request)).isSameAs(failure);
 
         assertThat(messages().get(1))
-                .isEqualTo("[GAME][error] investigate session=2 -> DataIntegrityViolationException");
+                .isEqualTo("[GAME][afterThrowing] investigate session=2 -> DataIntegrityViolationException");
         assertThat(logs.list.get(1).getLevel()).isEqualTo(Level.WARN);
         assertThat(messages().get(2)).doesNotContain("재생");
         assertThat(messages()).noneMatch(line -> line.contains(SECRET));
@@ -151,7 +151,7 @@ class GameActionLoggingAspectTest {
         facade.investigate(5L, 2L, request);
 
         assertThat(allMessages()).hasSize(4);
-        assertThat(allMessages().get(2)).isEqualTo("[GAME] END action=INVESTIGATE user=5 session=2 처리");
+        assertThat(allMessages().get(2)).isEqualTo("[GAME][after] END action=INVESTIGATE user=5 session=2 처리");
         assertThat(allMessages()).noneMatch(line -> line.contains(SECRET) || line.contains(REQUEST_ID));
     }
 
@@ -163,13 +163,13 @@ class GameActionLoggingAspectTest {
         assertThatThrownBy(() -> facade.investigate(5L, 2L, request)).isInstanceOf(SessionEndedException.class);
 
         assertThat(allMessages()).hasSize(4);
-        assertThat(allMessages().get(1)).startsWith("[GAME][error]");
-        assertThat(allMessages().get(2)).isEqualTo("[GAME] END action=INVESTIGATE user=5 session=2 처리");
+        assertThat(allMessages().get(1)).startsWith("[GAME][afterThrowing]");
+        assertThat(allMessages().get(2)).isEqualTo("[GAME][after] END action=INVESTIGATE user=5 session=2 처리");
     }
 
     /** END를 뺀 로그. END는 allMessages()로 확인한다. */
     private List<String> messages() {
-        return allMessages().stream().filter(line -> !line.startsWith("[GAME] END ")).toList();
+        return allMessages().stream().filter(line -> !line.startsWith("[GAME][after] END ")).toList();
     }
 
     private List<String> allMessages() {

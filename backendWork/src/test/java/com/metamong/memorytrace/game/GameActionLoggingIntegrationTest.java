@@ -36,10 +36,10 @@ class GameActionLoggingIntegrationTest extends ActionIntegrationSupport {
     private static final List<Pattern> ALLOWED_LINES = List.of(
             Pattern.compile("\\[GAME]\\[before] investigate user=\\d+ session=\\d+ " + ACTION
                     + " req=[0-9a-f]{8}"),
-            Pattern.compile("\\[GAME]\\[after] investigate session=\\d+ -> " + OUTCOME),
-            Pattern.compile("\\[GAME]\\[error] investigate session=\\d+ -> " + OUTCOME),
-            Pattern.compile("\\[GAME] END action=INVESTIGATE user=\\d+ session=\\d+ (?:처리|재생)"),
-            Pattern.compile("\\[GAME] session=\\d+ user=\\d+ " + ACTION + " -> " + OUTCOME + " \\(\\d+ms\\)"));
+            Pattern.compile("\\[GAME]\\[afterReturning] investigate session=\\d+ -> " + OUTCOME),
+            Pattern.compile("\\[GAME]\\[afterThrowing] investigate session=\\d+ -> " + OUTCOME),
+            Pattern.compile("\\[GAME]\\[after] END action=INVESTIGATE user=\\d+ session=\\d+ (?:처리|재생)"),
+            Pattern.compile("\\[GAME]\\[around] session=\\d+ user=\\d+ " + ACTION + " -> " + OUTCOME + " \\(\\d+ms\\)"));
     private static final Pattern GAME_LINE = Pattern.compile("\\[GAME].*");
 
     @Autowired
@@ -106,7 +106,7 @@ class GameActionLoggingIntegrationTest extends ActionIntegrationSupport {
                 line -> assertThat(line).contains("-> NOT_SESSION_OWNER ("),
                 line -> assertThat(line).contains("-> TARGET_NOT_IN_CASE ("),
                 line -> assertThat(line).contains("-> SESSION_ENDED ("));
-        assertThat(lines).filteredOn(line -> line.startsWith("[GAME][error]")).hasSize(3);
+        assertThat(lines).filteredOn(line -> line.startsWith("[GAME][afterThrowing]")).hasSize(3);
         assertThat(actionCount(sessionId)).isZero();
     }
 
@@ -174,7 +174,7 @@ class GameActionLoggingIntegrationTest extends ActionIntegrationSupport {
     }
 
     private static List<String> summaries(List<String> lines) {
-        return lines.stream().filter(line -> line.startsWith("[GAME] session=")).toList();
+        return lines.stream().filter(line -> line.startsWith("[GAME][around] session=")).toList();
     }
 
     private static void assertAllAllowed(List<String> lines) {
