@@ -672,7 +672,7 @@ project_context의 판정 계산표, mock의 `excludes()`와 일치합니다.
 
 ### 6.12 게임 행동 로깅 (AOP, `game/logging`)
 
-게임 행동 로깅은 여러 행동에 똑같이 필요한 **공통 관심사**라서 행동 코드에 넣지 않고 Aspect로 분리합니다. 행동 메서드에는 `@LogGameAction(행동 종류)` 한 줄만 붙입니다. 지금은 `GameActionFacade.investigate`에 붙였고, 3-3 배제와 3-4 지목도 같은 방식입니다(요청 DTO는 `GameActionRequest`를 구현).
+게임 행동 로깅은 여러 행동에 똑같이 필요한 **공통 관심사**라서 행동 코드에 넣지 않고 Aspect로 분리합니다. 행동 메서드에는 `@LogGameAction(행동 종류)` 한 줄만 붙입니다. `GameActionFacade`의 `investigate`·`exclude`·`accuse`에 붙였습니다(요청 DTO는 `GameActionRequest`를 구현).
 
 **포인트컷** (`@Pointcut` 메서드로 이름을 붙여 재사용)
 
@@ -692,8 +692,22 @@ project_context의 판정 계산표, mock의 `excludes()`와 일치합니다.
 | `@Before` | 요청: 메서드, 사용자, 세션, 행동, 대상, requestId 앞 8자리 | `[GAME][before] investigate user=20 session=8 INVESTIGATE clue=23 req=52f4375c` |
 | `@AfterReturning` | 결과, 점수 변화, 처리/재생 | `[GAME][after] investigate session=8 -> SUCCESS +0 재생` |
 | `@AfterThrowing` | 오류 코드. `ApiException`은 코드(INFO), 그 밖은 예외 클래스 이름(WARN) | `[GAME][error] investigate session=7 -> SESSION_ENDED` |
+| `@After` | 성공·실패와 관계없는 종료 로그(finally). 처리/재생 | `[GAME] END action=INVESTIGATE user=20 session=8 처리` |
 | `@Around` | 처리 시간과 한 줄 요약 | `[GAME] session=8 user=20 INVESTIGATE clue=23 -> SUCCESS +0 처리 (39ms)` |
 | `@AfterReturning(replayExecution())` | 재생 서비스가 결과를 돌려주면 이번 행동을 재생으로 표시(로그 없음) | |
+
+**실행 순서** (같은 Aspect 안, Spring 5.2.7 이후 규칙)
+
+| 순서 | 정상 반환 | 예외 | 역할 |
+|---|---|---|---|
+| 1 | `@Around` 시작 | `@Around` 시작 | 시간 측정 시작, 실행별 상태 준비 |
+| 2 | `@Before` | `@Before` | 요청 기록 |
+| 3 | 대상 메서드 | 대상 메서드 | 게임 행동 |
+| 4 | `@AfterReturning` | `@AfterThrowing` | 결과 또는 오류 코드 |
+| 5 | `@After` | `@After` | 항상 실행되는 종료 로그 |
+| 6 | `@Around` 종료 | `@Around` 종료 | 처리 시간과 한 줄 요약 |
+
+`END` 끝의 처리/재생은 재전송의 재생이었는지를 뜻합니다. 실패한 행동은 `처리`로 남고, 성공·실패는 바로 앞의 `[after]`·`[error]` 줄로 구분합니다.
 
 **JoinPoint 사용:** `getSignature()`(`MethodSignature`)의 `getName()`으로 메서드 이름, `getParameterNames()`와 `getArgs()`로 `userId`·`sessionId`·요청 DTO를 찾습니다. `@Around`는 `ProceedingJoinPoint.proceed()`로 원래 메서드를 실행합니다. 인자 이름은 컴파일 옵션 `-parameters`(Spring Boot Gradle 플러그인이 추가)에 의존합니다.
 

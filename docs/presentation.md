@@ -186,17 +186,29 @@ void replayExecution() { }
 | `@Before` | `logRequest` | 실행 전: 누가 무엇을 요청했는지 |
 | `@AfterReturning` | `logResponse` | 정상 종료: 결과와 점수 변화 |
 | `@AfterThrowing` | `logFailure` | 예외: 업무 오류는 INFO, 그 밖은 WARN |
+| `@After` | `logEnd` | 성공·실패와 관계없이 항상 남기는 종료 로그 |
 | `@Around` | `measure` | 처리 시간과 한 줄 요약 |
 | `@AfterReturning` (재생) | `markReplay` | 재전송이면 "재생"으로 표시 |
 
-- "After 어드바이스"는 결과에 따라 나눠 `@AfterReturning`과 `@AfterThrowing`을 썼습니다 (`@After`는 쓰지 않음)
-- 정상 흐름의 순서: Around 시작 → Before → 대상 메서드 → AfterReturning → Around 종료
+- After 계열 셋의 차이: `@AfterReturning`은 정상 반환만, `@AfterThrowing`은 예외만, `@After`는 둘 다 (finally)
+
+### 실행 순서
+
+| 순서 | 정상 반환 | 예외 | Around와의 관계 |
+|---|---|---|---|
+| 1 | `@Around` 시작 | `@Around` 시작 | 대상 실행을 감싸기 시작, 시간 측정 |
+| 2 | `@Before` | `@Before` | `proceed()` 안쪽 |
+| 3 | 대상 메서드 | 대상 메서드 | |
+| 4 | `@AfterReturning` | `@AfterThrowing` | |
+| 5 | `@After` | `@After` | |
+| 6 | `@Around` 종료 | `@Around` 종료 | 처리 시간과 한 줄 요약 |
 
 ### 로그 형식 (예시)
 
 ```text
 [GAME][before] exclude user=3 session=12 EXCLUDE clue=20 suspect=12 req=1a2b3c4d
 [GAME][after] exclude session=12 -> FAIL -10 처리
+[GAME] END action=EXCLUDE user=3 session=12 처리
 [GAME] session=12 user=3 EXCLUDE clue=20 suspect=12 -> FAIL -10 처리 (35ms)
 ```
 
@@ -265,7 +277,7 @@ void replayExecution() { }
 | 브라우저에서 정답을 볼 수 있나? | 아니요. 진행 중 응답에는 정답·규칙이 없고, 임시 서버 코드는 배포 빌드에서 차단됩니다 |
 | 버튼을 연타하면? | 세션 행을 잠그고 requestId를 확인해 한 번만 처리합니다 |
 | 사건 데이터가 잘못되면? | 서버 시작 때 검증에 실패한 사건은 플레이할 수 없습니다 |
-| `@Around`만 써도 되지 않나? | 가능하지만 역할을 나눠 보여 주려고 Before·AfterReturning·AfterThrowing을 구분했고, Around는 시간 측정에 씁니다 |
+| `@Around`만 써도 되지 않나? | 가능하지만 역할을 나눠 보여 주려고 Before·AfterReturning·AfterThrowing·After를 구분했고, Around는 시간 측정에 씁니다 |
 | CSRF 방어는? | `SameSite=Lax` 쿠키와 운영 환경의 Origin 검사 |
 | HTTPS는? | 시연은 HTTP입니다. 비밀번호가 암호화되지 않고 전송되는 한계가 있어 시연용 계정만 씁니다 |
 

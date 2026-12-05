@@ -7,6 +7,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.After;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Around;
@@ -106,6 +107,20 @@ public class GameActionLoggingAspect {
         });
     }
 
+    /**
+     * 성공·실패와 관계없이 항상 남기는 종료 로그 (try-finally의 finally). 같은 Aspect 안에서
+     * {@code @AfterReturning}·{@code @AfterThrowing} 다음, {@code @Around} 종료 전에 실행된다.
+     * 끝의 처리/재생은 재전송의 재생이었는지를 뜻하며 성공 여부가 아니다.
+     */
+    @After("gameAction(logGameAction)")
+    public void logEnd(JoinPoint joinPoint, LogGameAction logGameAction) {
+        safely(() -> {
+            Call call = Call.of(joinPoint, logGameAction);
+            log.info("[GAME] END action={} user={} session={} {}", call.actionType(), call.userId(),
+                    call.sessionId(), handled(current.get()));
+        });
+    }
+
     /** 재생 서비스가 결과를 돌려주면 이번 행동을 재생으로 표시한다. 기록이 없어 빈 값이면 표시하지 않는다. */
     @AfterReturning(pointcut = "replayExecution()", returning = "replayed")
     public void markReplay(Object replayed) {
@@ -119,8 +134,11 @@ public class GameActionLoggingAspect {
         if (!(response instanceof ActionResponse action)) {
             return UNKNOWN;
         }
-        String handled = execution != null && execution.replayed ? "재생" : "처리";
-        return "%s %+d %s".formatted(action.result(), action.scoreDelta(), handled);
+        return "%s %+d %s".formatted(action.result(), action.scoreDelta(), handled(execution));
+    }
+
+    private static String handled(Execution execution) {
+        return execution != null && execution.replayed ? "재생" : "처리";
     }
 
     private static String errorCode(Throwable failure) {

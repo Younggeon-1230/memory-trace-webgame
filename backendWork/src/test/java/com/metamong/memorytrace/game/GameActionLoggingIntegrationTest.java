@@ -38,6 +38,7 @@ class GameActionLoggingIntegrationTest extends ActionIntegrationSupport {
                     + " req=[0-9a-f]{8}"),
             Pattern.compile("\\[GAME]\\[after] investigate session=\\d+ -> " + OUTCOME),
             Pattern.compile("\\[GAME]\\[error] investigate session=\\d+ -> " + OUTCOME),
+            Pattern.compile("\\[GAME] END action=INVESTIGATE user=\\d+ session=\\d+ (?:처리|재생)"),
             Pattern.compile("\\[GAME] session=\\d+ user=\\d+ " + ACTION + " -> " + OUTCOME + " \\(\\d+ms\\)"));
     private static final Pattern GAME_LINE = Pattern.compile("\\[GAME].*");
 
@@ -64,7 +65,7 @@ class GameActionLoggingIntegrationTest extends ActionIntegrationSupport {
 
         List<String> lines = gameLines(output);
         assertAllAllowed(lines);
-        assertThat(lines).hasSize(9);
+        assertThat(lines).hasSize(12);
         assertThat(lines.get(0)).isEqualTo("[GAME][before] investigate user=" + player.getId() + " session="
                 + sessionId + " INVESTIGATE clue=20 req=" + requestId.substring(0, 8));
         assertThat(summaries(lines)).satisfiesExactly(

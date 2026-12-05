@@ -143,7 +143,36 @@ class GameActionLoggingAspectTest {
         assertThat(logs.list).allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
     }
 
+    @Test
+    @DisplayName("@After: 성공하면 after 다음, 요약 앞에 END 로그를 남긴다")
+    void endLogOnSuccess() {
+        when(investigationService.investigate(command)).thenReturn(new ActionOutcome.Completed(response));
+
+        facade.investigate(5L, 2L, request);
+
+        assertThat(allMessages()).hasSize(4);
+        assertThat(allMessages().get(2)).isEqualTo("[GAME] END action=INVESTIGATE user=5 session=2 처리");
+        assertThat(allMessages()).noneMatch(line -> line.contains(SECRET) || line.contains(REQUEST_ID));
+    }
+
+    @Test
+    @DisplayName("@After: 예외가 나도 error 다음, 요약 앞에 END 로그를 남긴다")
+    void endLogOnFailure() {
+        when(investigationService.investigate(command)).thenThrow(new SessionEndedException());
+
+        assertThatThrownBy(() -> facade.investigate(5L, 2L, request)).isInstanceOf(SessionEndedException.class);
+
+        assertThat(allMessages()).hasSize(4);
+        assertThat(allMessages().get(1)).startsWith("[GAME][error]");
+        assertThat(allMessages().get(2)).isEqualTo("[GAME] END action=INVESTIGATE user=5 session=2 처리");
+    }
+
+    /** END를 뺀 로그. END는 allMessages()로 확인한다. */
     private List<String> messages() {
+        return allMessages().stream().filter(line -> !line.startsWith("[GAME] END ")).toList();
+    }
+
+    private List<String> allMessages() {
         return logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
