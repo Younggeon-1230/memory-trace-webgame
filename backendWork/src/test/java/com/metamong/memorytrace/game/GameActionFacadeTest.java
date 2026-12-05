@@ -15,6 +15,7 @@ import com.metamong.memorytrace.game.dto.InvestigationRequest;
 import com.metamong.memorytrace.game.service.ActionCommand;
 import com.metamong.memorytrace.game.service.ActionOutcome;
 import com.metamong.memorytrace.game.service.ActionReplayService;
+import com.metamong.memorytrace.game.service.ExclusionService;
 import com.metamong.memorytrace.game.service.GameActionFacade;
 import com.metamong.memorytrace.game.service.InvestigationService;
 import java.util.Optional;
@@ -29,7 +30,8 @@ class GameActionFacadeTest {
 
     private final InvestigationService investigationService = mock(InvestigationService.class);
     private final ActionReplayService replayService = mock(ActionReplayService.class);
-    private final GameActionFacade facade = new GameActionFacade(investigationService, replayService);
+    private final GameActionFacade facade = new GameActionFacade(
+            investigationService, mock(ExclusionService.class), replayService);
     private final InvestigationRequest request = new InvestigationRequest(REQUEST_ID, 20L);
     private final ActionCommand command = ActionCommand.investigate(1L, 2L, REQUEST_ID, 20L);
 

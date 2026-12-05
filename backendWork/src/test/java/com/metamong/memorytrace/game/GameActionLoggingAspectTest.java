@@ -16,6 +16,7 @@ import com.metamong.memorytrace.game.logging.GameActionLoggingAspect;
 import com.metamong.memorytrace.game.service.ActionCommand;
 import com.metamong.memorytrace.game.service.ActionOutcome;
 import com.metamong.memorytrace.game.service.ActionReplayService;
+import com.metamong.memorytrace.game.service.ExclusionService;
 import com.metamong.memorytrace.game.service.GameActionFacade;
 import com.metamong.memorytrace.game.service.InvestigationService;
 import java.util.List;
@@ -50,7 +51,8 @@ class GameActionLoggingAspectTest {
     void wrapWithAspect() {
         GameActionLoggingAspect aspect = new GameActionLoggingAspect();
         ActionReplayService replayService = proxy(replayTarget, aspect);
-        facade = proxy(new GameActionFacade(investigationService, replayService), aspect);
+        facade = proxy(new GameActionFacade(
+            investigationService, mock(ExclusionService.class), replayService), aspect);
         logs.start();
         logger.addAppender(logs);
     }

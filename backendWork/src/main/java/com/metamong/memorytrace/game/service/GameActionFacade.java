@@ -1,6 +1,7 @@
 package com.metamong.memorytrace.game.service;
 
 import com.metamong.memorytrace.game.dto.ActionResponse;
+import com.metamong.memorytrace.game.dto.ExclusionRequest;
 import com.metamong.memorytrace.game.dto.InvestigationRequest;
 import com.metamong.memorytrace.game.entity.ActionType;
 import com.metamong.memorytrace.game.logging.LogGameAction;
@@ -18,12 +19,19 @@ import org.springframework.stereotype.Component;
 public class GameActionFacade {
 
     private final InvestigationService investigationService;
+    private final ExclusionService exclusionService;
     private final ActionReplayService actionReplayService;
 
     @LogGameAction(ActionType.INVESTIGATE)
     public ActionResponse investigate(Long userId, Long sessionId, InvestigationRequest request) {
         return execute(ActionCommand.investigate(userId, sessionId, request.requestId(), request.clueId()),
                 investigationService::investigate);
+    }
+
+    @LogGameAction(ActionType.EXCLUDE)
+    public ActionResponse exclude(Long userId, Long sessionId, ExclusionRequest request) {
+        return execute(ActionCommand.exclude(userId, sessionId, request.requestId(), request.clueId(),
+                request.caseSuspectId()), exclusionService::exclude);
     }
 
     private ActionResponse execute(ActionCommand command, Function<ActionCommand, ActionOutcome> action) {

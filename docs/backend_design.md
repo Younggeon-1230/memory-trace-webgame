@@ -609,7 +609,7 @@ DB에 응답 저장 컬럼이 없으므로 **`session_action` 행과 그 이전 
 - `ExclusionJudge`: "담당 `ConditionType`"과 "`PokemonProfile`과 조건 값을 받아 **배제 가능하면 true**"의 두 기능. 구현 7개.
 - `PokemonProfile`: 타입 집합, `heightDm`, `weightHg`, shape, color, trait 코드 집합. **정수 dm·hg만** 가지며, trait는 `is_judgment`와 관계없이 전부 담습니다(mock과 동일).
 - `JudgeRegistry`: `ConditionType → Judge` 맵. 시작할 때 7종이 모두 하나씩 등록됐는지 확인하고 아니면 실패.
-- 게임(`ExclusionService`)과 검증기(`LogicChecks`)가 **같은 판정기**를 씁니다.
+- 게임(`ExclusionService`)과 검증기(`CaseValidator`)가 **같은 판정기**를 씁니다.
 - **의존 방향:** `judge`는 JDK만 씁니다. 게임·검증기·`pokemon`(`PokemonProfileMapper`)·`cases` 엔티티(`ConditionType`)·`common.config`가 `judge`를 참조하며 반대 방향은 없습니다(`JudgeDependencyTest`).
 - **등록:** `JudgeRegistry.standard()`가 7종을 만들고, `JudgeConfig`(`common.config`)가 빈으로 등록합니다. `judge`에는 스프링 어노테이션을 두지 않습니다. 중복·누락이면 빈 생성에 실패해 서버가 시작되지 않습니다.
 - **변환:** 엔티티 → `PokemonProfile`은 `PokemonProfileMapper` 한 곳에서만 합니다.
@@ -1189,6 +1189,18 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - T22(검사 중 예외면 상태 불변), T23의 반영 실패 롤백, T24(실제 서버에서 검증 중 접속 불가. 지금은 로그 순서만 확인), T33-b(재검증 뒤 같은 세션의 조사 재개)
 - 9.2 실제 데이터의 남는 용의자·배제 집합을 검증기 경로로 다시 확인하는 테스트(지금은 `JudgeSampleDataIntegrationTest`가 판정기로 확인)
 - 통과 사건의 배제표 DEBUG 로그, 로그 형식 테스트
+
+**진행 상황 (2026-12-05):** 3-3 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 123개가 실패·건너뜀 없이 통과했습니다. 화면에서의 배제 확인은 아직 기록하지 않았습니다.
+
+- **구현:** `POST /api/sessions/{sessionId}/exclusions`(`ExclusionService`, 6.4), 배제의 재생(6.6), Facade의 `exclude`에 `@LogGameAction`. API 명세·DB 스키마·프론트는 바꾸지 않았고 문구는 mock과 같습니다.
+- **이유:** 조사와 같은 Controller-Facade-Service 흐름이라 잠금, 중복 요청, 로깅을 그대로 씁니다. 판정은 검증기와 같은 판정기를 씁니다.
+- **확인:** `ExclusionIntegrationTest` — CASE 3의 오답 3명 배제와 정답 유지, T11, 배제의 T3·T5·T17·T33-a(PENDING), T6.
+
+**3-3에서 미룬 항목**
+
+- 배제의 T19(잠금 순서를 고정한 2-1 재조회), T33-a의 INVALID·disabled 조합
+- `GameActionLoggingIntegrationTest`의 허용 형식에 배제 추가
+- CASE 1·2의 배제 API 테스트(판정은 `JudgeSampleDataIntegrationTest`가 확인)
 
 **2-6에서 미룬 항목**
 

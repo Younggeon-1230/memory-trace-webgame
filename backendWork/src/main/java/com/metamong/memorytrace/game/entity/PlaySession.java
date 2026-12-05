@@ -73,6 +73,16 @@ public class PlaySession {
     @Column(name = "ended_at")
     private LocalDateTime endedAt;
 
+    /**
+     * 틀린 배제. 점수가 0이어서 깎이지 않아도 횟수는 늘어난다.
+     *
+     * @param scoreDelta 실제 점수 변화 (0 이하)
+     */
+    public void applyWrongExclusion(int scoreDelta) {
+        score += scoreDelta;
+        wrongExclusionCount++;
+    }
+
     /** 새 수사. DB 기본값에 맡기지 않고 모든 값을 채운다 (docs/backend_design.md 3.4 R7). */
     public static PlaySession start(User user, CaseFile caseFile, int startScore, LocalDateTime startedAt) {
         PlaySession session = new PlaySession();

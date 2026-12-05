@@ -156,7 +156,7 @@ class ReplayIntegrationTest extends ActionIntegrationSupport {
     }
 
     @Test
-    @DisplayName("T17: 배제에 쓴 requestId로 조사하면 400. 배제 재생 자리는 아직 명확한 예외")
+    @DisplayName("T17: 배제에 쓴 requestId로 조사하면 400")
     void requestIdOfAnotherActionType() throws Exception {
         User player = newUser("rp_type");
         long sessionId = startSession(player, CASE3);
@@ -175,10 +175,6 @@ class ReplayIntegrationTest extends ActionIntegrationSupport {
         assertThat(reply.body()).isEqualTo(REUSED_BODY);
         assertThat(actionCount(sessionId)).isEqualTo(1);
         assertThat(collectedCount(sessionId)).isZero();
-        assertThatThrownBy(() -> replayService.replay(
-                ActionCommand.exclude(player.getId(), sessionId, requestId, E1, suspectId)))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("3-3");
     }
 
     /**

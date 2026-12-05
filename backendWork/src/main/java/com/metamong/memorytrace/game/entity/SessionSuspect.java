@@ -54,6 +54,12 @@ public class SessionSuspect {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    public void excludeByEvidence(Clue clue, LocalDateTime now) {
+        status = SuspectStatus.EXCLUDED_BY_EVIDENCE;
+        basisClue = clue;
+        updatedAt = now;
+    }
+
     /** 수사를 시작할 때의 상태. 배제 근거 단서는 없다. */
     public static SessionSuspect active(PlaySession session, CaseSuspect caseSuspect, LocalDateTime updatedAt) {
         SessionSuspect suspect = new SessionSuspect();

@@ -80,10 +80,12 @@ public class ActionReplayService {
 
     /** 저장된 행과 그 뒤의 이력으로 응답을 만드는 유일한 곳. state만 지금의 상태다. */
     private ActionResponse reconstruct(SessionAction action, PlaySession session) {
+        if (action.getActionType() == ActionType.EXCLUDE) {
+            return reconstructExclusion(action, session);
+        }
         if (action.getActionType() != ActionType.INVESTIGATE) {
-            // 배제의 재생은 3-3, 지목의 재생은 3-4에서 여기에 채운다. 지금은 두 행동의 API가 없다
-            throw new UnsupportedOperationException(
-                    "아직 재생할 수 없는 행동입니다(3-3 배제, 3-4 지목): " + action.getActionType());
+            // 지목의 재생은 3-4에서 여기에 채운다. 지금은 API가 없다
+            throw new UnsupportedOperationException("아직 재생할 수 없는 행동입니다(3-4 지목): " + action.getActionType());
         }
         if (action.getResult() == ActionResult.REJECTED) {
             return new ActionResponse(action.getResult(), action.getScoreDelta(),
@@ -93,6 +95,34 @@ public class ActionReplayService {
         return new ActionResponse(action.getResult(), action.getScoreDelta(),
                 ActionMessages.investigated(inferredClueIds), null,
                 List.of(action.getClue().getId()), inferredClueIds, null, assembler.assemble(session));
+    }
+
+    private ActionResponse reconstructExclusion(SessionAction action, PlaySession session) {
+        String message = action.getResult() == ActionResult.REJECTED
+                ? rejectionReason(action, session.getId())
+                : ActionMessages.excluded(action.getResult(), action.getCaseSuspect().getPokemon().getNameKo());
+        String rebuttalText = action.getResult() == ActionResult.FAIL ? action.getClue().getRebuttalText() : null;
+        return ActionResponse.excluded(action.getResult(), action.getScoreDelta(), message, rebuttalText,
+                assembler.assemble(session));
+    }
+
+    /** 거절 사유는 저장하지 않으므로 그 행보다 먼저 처리한 이력으로 다시 판단한다. 순서는 처음 처리와 같다 (6.6). */
+    private String rejectionReason(SessionAction rejected, Long sessionId) {
+        List<SessionAction> earlier =
+                sessionActionRepository.findBySessionIdAndIdLessThanOrderByIdAsc(sessionId, rejected.getId());
+        Long clueId = rejected.getClue().getId();
+        Long suspectId = rejected.getCaseSuspect().getId();
+        boolean collected = earlier.stream().anyMatch(row -> row.getResult() == ActionResult.SUCCESS
+                && (row.getActionType() == ActionType.INVESTIGATE || row.getActionType() == ActionType.INFER)
+                && row.getClue().getId().equals(clueId));
+        if (!collected) {
+            return ActionMessages.CLUE_NOT_COLLECTED;
+        }
+        boolean removed = earlier.stream().anyMatch(row -> row.getCaseSuspect() != null
+                && row.getCaseSuspect().getId().equals(suspectId)
+                && (row.getActionType() == ActionType.EXCLUDE && row.getResult() == ActionResult.SUCCESS
+                || row.getActionType() == ActionType.ACCUSE && row.getResult() == ActionResult.FAIL));
+        return removed ? ActionMessages.SUSPECT_NOT_ACTIVE : ActionMessages.ALREADY_SUBMITTED;
     }
 
     /**
