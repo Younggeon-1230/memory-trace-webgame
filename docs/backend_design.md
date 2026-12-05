@@ -101,7 +101,7 @@ com.metamong.memorytrace
 
 | 패키지 | 클래스 |
 |---|---|
-| `common` | `SecurityConfig`, `AuthenticationBeanConfig`, `SecurityErrorWriter`, `OriginCheckFilter`(prod 전용), `OriginProperties`, `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, `ClockConfig`, `JacksonConfig`(날짜 형식), `JudgeConfig`(판정기 빈), `SpaWebConfig`(10장), `ErrorCode`, `ApiException`와 하위 예외(8장), `GlobalExceptionHandler`, `ErrorResponse`, `PageResponse` |
+| `common` | `SecurityConfig`, `AuthenticationBeanConfig`, `SecurityErrorWriter`, `OriginCheckFilter`(prod 전용), `OriginProperties`, `OriginCheckConfig`, `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, `ClockConfig`, `JacksonConfig`(날짜 형식), `JudgeConfig`(판정기 빈), `SpaWebConfig`(10장), `ErrorCode`, `ApiException`와 하위 예외(8장), `GlobalExceptionHandler`, `ErrorResponse`, `PageResponse` |
 | `auth` | `AuthController`, `AuthService`, `UserRepository`, `User`, `Role`, `UserPrincipal`, `CustomUserDetailsService`, `MaxUtf8Bytes`, `MaxUtf8BytesValidator`, `SignupRequest`, `LoginRequest`, `UserResponse` |
 | `pokemon` | `Pokemon`, `PokemonTrait`, `TraitSourceType`, `PokemonRepository`, `PokemonTraitRepository`, `PokemonProfileMapper` |
 | `cases` | `CaseController`, `CaseQueryService`, `CaseSummaryResponse`, `CaseFile`, `ValidationStatus`, `CaseSuspect`, `EvidenceRule`, `Clue`, `CluePrerequisite`, `ClueKind`, `RuleSourceType`, 각 Repository, `validation/`: `CaseValidationGate`, `CaseValidationService`, `CaseValidationResultWriter`, `CaseValidator`, `CaseDefinition`(검증 입력 값 객체), `CaseDefinitionLoader`, `ValidationViolation` |
@@ -1249,10 +1249,19 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 - 사건·수사 수가 늘어도 마이페이지의 쿼리 수가 늘지 않는지 확인하는 테스트. 요약은 내 수사 전부를 한 번에 읽습니다.
 
+**진행 상황 (2026-12-05):** 4-2 최소 범위 완료. Java 17에서 `test` 295개와 `integrationTest` 135개가 실패·건너뜀 없이 통과했습니다. `prod` 프로필의 `bootRun`(8081)에서 로그인 요청은 Origin 없음 403, 허용 Origin 401(없는 계정), 다른 Origin 403이었고, 허용 목록이 비면 시작에 실패했습니다.
+
+- **구현:** `common/security`의 `OriginProperties`·`OriginCheckFilter`, `common/config/OriginCheckConfig`(`prod`에서만 설정 로딩), `SecurityConfig` 연결, `application-prod.yml`의 `APP_SECURITY_ALLOWED_ORIGINS`. API 명세·DB 스키마·프론트는 바꾸지 않았습니다.
+- **이유:** CSRF 토큰을 쓰지 않으므로 운영에서 Origin을 정확히 비교합니다. 헤더 위조에 영향받지 않도록 설정값과만 비교하고, 컨트롤러·서비스를 건드리지 않도록 필터에 두었습니다.
+- **확인:** `OriginCheckFilterTest`(T27), `ProdSecurityIntegrationTest`·`ProdSecureCookieIntegrationTest`(실제 포트, T27·T28).
+
+**4-2에서 미룬 항목**
+
+- 허용 목록이 빈 `prod` 서버의 시작 실패 자동 테스트(설정 객체의 단위 테스트와 수동 실행으로 확인).
+- 브라우저에서의 `prod` 확인: 프론트를 서버와 합치는 4-3 이후, 배포(4-4)에서 합니다.
+
 **1-1에서 미룬 항목**
 
-- **4-2 (4-4 배포 전에 반드시 완료):** `OriginCheckFilter`, `OriginProperties`, 설정 `app.security.allowed-origins`(http 주소, 비어 있으면 `prod` 시작 실패)와 T27. CSRF 토큰은 모든 프로필에서 꺼져 있으므로 **이 필터가 없는 동안은 배포하지 않습니다.**
-- **4-2:** T28. 실제 포트로 `Set-Cookie`를 확인하며, `SESSION_COOKIE_SECURE`가 없을 때와 `true`일 때를 모두 봅니다. `application-prod.yml`의 쿠키 설정은 1-1에 넣었고, 값이 실제 쿠키에 적용되는지는 아직 확인하지 않았습니다.
 - **4-4 (리버스 프록시가 있을 때만):** `server.forward-headers-strategy=native`와 `internal-proxies` 제한(5.3). 기본값 `none`은 이미 `application.yml`에 있습니다.
 
 **1-2에서 미룬 항목** (단계 4)

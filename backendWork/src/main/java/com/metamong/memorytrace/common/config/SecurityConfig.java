@@ -2,6 +2,10 @@ package com.metamong.memorytrace.common.config;
 
 import com.metamong.memorytrace.common.security.JsonAccessDeniedHandler;
 import com.metamong.memorytrace.common.security.JsonAuthenticationEntryPoint;
+import com.metamong.memorytrace.common.security.OriginCheckFilter;
+import com.metamong.memorytrace.common.security.OriginProperties;
+import com.metamong.memorytrace.common.security.SecurityErrorWriter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -9,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
 /** 세션 인증 API의 접근 규칙 (docs/backend_design.md 5.2). CORS는 열지 않는다. */
@@ -19,10 +24,18 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JsonAuthenticationEntryPoint entryPoint,
-                                                   JsonAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                                   JsonAccessDeniedHandler accessDeniedHandler,
+                                                   SecurityErrorWriter errorWriter,
+                                                   ObjectProvider<OriginProperties> originProperties)
+            throws Exception {
+        // 설정이 있는 운영(prod)에서만 Origin을 검사한다. 인증보다 앞에서 거절한다 (5.3).
+        OriginProperties origins = originProperties.getIfAvailable();
+        if (origins != null) {
+            http.addFilterBefore(new OriginCheckFilter(origins, errorWriter), LogoutFilter.class);
+        }
         return http
                 // CSRF 토큰은 모든 프로필에서 쓰지 않는다 (5.3). 운영의 방어는 SameSite=Lax와
-                // Origin 검사이며, Origin 검사 필터는 단계 4-2에서 추가한다. 그 전에는 배포하지 않는다.
+                // Origin 검사(OriginCheckFilter)다.
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

@@ -6,3 +6,9 @@ server:
         # 시연은 HTTP다 (docs/backend_design.md D21). HTTPS 환경에서만 SESSION_COOKIE_SECURE=true 로 켠다.
         # http-only, same-site 는 application.yml 의 값이 그대로 적용된다.
         secure: ${SESSION_COOKIE_SECURE:false}
+
+# 상태를 바꾸는 요청을 허용할 Origin. scheme://host[:port] 를 쉼표로 구분한다 (예: http://서버주소:8080).
+# 비어 있으면 서버가 시작하지 않는다.
+app:
+  security:
+    allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:}
