@@ -1329,6 +1329,15 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - **DB 설계서 변경 이력(11/30 제출본 대비):** 사용자 테스트 결과 신규 사용자가 조사·배제·지목의 관계를 바로 이해하기 어렵다는 문제가 확인되었다. 이에 최초 로그인 시 체험형 튜토리얼을 추가했고, 계정별 온보딩 완료 여부를 유지하기 위해 `users.tutorial_completed_at` 컬럼을 후속 추가하였다. 제출용 ERD(`erd_final.png`)에는 아직 반영하지 않았습니다.
 - **기존 DB 적용:** `ALTER TABLE metamong_case.users ADD COLUMN tutorial_completed_at DATETIME NULL AFTER role;`
 
+**플레이 테스트 개선 (2026-12-07, 브랜치 `feat/ux-polish`):** 튜토리얼 첫 멘트와 용의자 파일 단계, 상단 고정 상태 바, 용의자 도감 설명, 배제·지목 효과.
+
+- **구현:** 응답에 `suspects[].pokedexText` 추가(4.7), `pokemon_trait`에 도감 설명 9행 추가와 고라파덕 원문 교체, 프론트 `StatusBar`·`CardFx`·`effects.css`(강도·길이는 CSS 변수). 판정·점수·검증 로직과 테이블 구조는 바꾸지 않았습니다.
+- **이유:** 도감 설명은 판정 특징과 목적이 달라 `traits`와 필드를 나눴습니다. 효과는 서버 응답의 결과로만 실행하므로 화면이 판정을 추측하지 않고, 재전송해도 응답 처리 한 번에 효과도 한 번입니다. 두 번째 지목 실패만 효과를 보여 준 뒤 결과 화면으로 이동합니다.
+- **확인:** Java 17에서 `build -PwithFrontend`(`verifyFrontendBundle` 포함) 통과, `test` 309개 실패·건너뜀 0, `npm run build`·`npm run lint` 통과. mock 모드를 헤드리스 Chrome으로 눌러 튜토리얼 단계 진행, 파일 내용, 효과 적용, 폭 768·360에서 상태 바 한 줄·상단 고정을 확인했습니다.
+- **확인하지 않음:** `integrationTest`(테스트 DB 환경 변수가 없어 실행하지 못함. 새 도감 설명 테스트와 바꾼 키 목록 포함), 새 SQL의 실행, 새 행을 넣은 DB의 사건 검증, 실제 서버 모드의 화면, `prefers-reduced-motion`, 재전송 때의 효과.
+- **기존 DB 적용:** `backendWork/db/add_pokedex_text.sql`을 한 번 실행합니다.
+- **남은 항목:** `docs/03_prod_seed.sql`은 이 저장소에 없어 반영하지 않았습니다. 배포 브랜치를 합칠 때 같은 행을 넣습니다. mock의 CASE 1·2 클릭 좌표는 여전히 예전 값입니다.
+
 ---
 
 ## 12. 결정 항목
