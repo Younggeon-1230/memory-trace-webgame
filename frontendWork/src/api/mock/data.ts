@@ -4,7 +4,7 @@ export type Pokemon = {
   id: number; nameKo: string; heightDm: number; weightHg: number
   type1: string; type2: string | null; color: string; shape: string
 }
-export type Trait = { pokemonId: number; traitCode: string; description: string; isJudgment: boolean }
+export type Trait = { pokemonId: number; traitCode: string; description: string; sourceText: string; isJudgment: boolean }
 export type CaseRow = {
   caseId: number; caseCode: string; title: string; subtitle: string; briefing: string
   sceneImagePath: string; answerPokemonId: number; truthText: string; motiveText: string; twistText: string
@@ -34,9 +34,30 @@ export const pokemon: Pokemon[] = [
 ]
 
 export const traits: Trait[] = [
-  { pokemonId: 4, traitCode: 'CONSTANT_TAIL_FLAME', description: '꼬리 끝의 불꽃이 항상 타고 있다', isJudgment: true },
-  { pokemonId: 54, traitCode: 'HEADACHE_SURGE', description: '두통이 심해지면 신비한 힘을 쓴다', isJudgment: false },
-  { pokemonId: 155, traitCode: 'STARTLE_FLARE', description: '놀라거나 화나면 등에서 불꽃이 솟는다', isJudgment: false },
+  { pokemonId: 4, traitCode: 'CONSTANT_TAIL_FLAME', description: '꼬리 끝의 불꽃이 항상 타고 있다', isJudgment: true,
+    sourceText: '태어날 때부터 꼬리의 불꽃이 타오르고 있다. 불꽃이 꺼지면 그 생명이 다하고 만다.' },
+  { pokemonId: 54, traitCode: 'HEADACHE_SURGE', description: '사용한 기억이 없는 이상한 힘', isJudgment: false,
+    sourceText: '이상한 힘을 지니고 있지만 사용할 때의 기억이 없으므로 항상 고개를 갸웃거리고 있다.' },
+  { pokemonId: 155, traitCode: 'STARTLE_FLARE', description: '놀라거나 화나면 등에서 불꽃이 솟는다', isJudgment: false,
+    sourceText: '평소에는 몸을 웅크리고 있다. 화가 났을 때와 놀랐을 때 등에서 불꽃을 뿜어낸다.' },
+  { pokemonId: 93, traitCode: 'POKEDEX_FLAVOR', description: '벽 속에 숨어 상대를 관찰한다', isJudgment: false,
+    sourceText: '어떤 장애물도 빠져나갈 수 있다. 벽 속에 숨어들어 상대의 모습을 관찰한다.' },
+  { pokemonId: 64, traitCode: 'POKEDEX_FLAVOR', description: '주변에서 이상한 일이 일어난다', isJudgment: false,
+    sourceText: '윤겔라가 근처에 있으면 시계가 거꾸로 도는 등 이상한 일들이 일어나는 듯하다.' },
+  { pokemonId: 200, traitCode: 'POKEDEX_FLAVOR', description: '흐느끼는 듯한 소리로 장난친다', isJudgment: false,
+    sourceText: '아무도 없는 방에서 흐느껴 우는 듯한 소리가 들린다면 그것은 무우마의 장난임에 틀림없다.' },
+  { pokemonId: 7, traitCode: 'POKEDEX_FLAVOR', description: '등껍질에 목을 감추고 물대포를 쏜다', isJudgment: false,
+    sourceText: '기다란 목을 등껍질 속에 감춘 다음 기세 좋게 물대포를 발사한다.' },
+  { pokemonId: 81, traitCode: 'POKEDEX_FLAVOR', description: '전선에 붙어 전기를 먹는다', isJudgment: false,
+    sourceText: '전선에 들러붙어 전기를 먹고 있다. 정전되면 누전차단기를 살펴보자. 코일이 빽빽이 들러붙어 있을지도 모른다.' },
+  { pokemonId: 133, traitCode: 'POKEDEX_FLAVOR', description: '돌의 방사선에 몸이 변이한다', isJudgment: false,
+    sourceText: '불규칙한 유전자를 가졌다. 돌에서 나오는 방사선에 의해 몸이 돌연변이를 일으킨다.' },
+  { pokemonId: 29, traitCode: 'POKEDEX_FLAVOR', description: '냄새에 민감하고 수염으로 바람을 읽는다', isJudgment: false,
+    sourceText: '수컷보다 냄새에 민감하다. 수염으로 바람의 방향을 확인하면서 흘러온 냄새로 먹이를 찾는다.' },
+  { pokemonId: 263, traitCode: 'POKEDEX_FLAVOR', description: '지그재그로 걸으며 보물을 찾는다', isJudgment: false,
+    sourceText: '지그재그로 걸어서 풀숲이나 땅에 묻혀 있는 보물을 찾아내는 것이 특기인 포켓몬이다.' },
+  { pokemonId: 21, traitCode: 'POKEDEX_FLAVOR', description: '날개가 짧아 멀리 날지 못한다', isJudgment: false,
+    sourceText: '날개가 짧아서 먼 거리를 날지 못한다. 쉴 새 없이 움직이며 벌레포켓몬을 쪼아 댄다.' },
 ]
 
 export const cases: CaseRow[] = [

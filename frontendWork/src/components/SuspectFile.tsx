@@ -20,14 +20,22 @@ export default function SuspectFile({ suspect: s, basisName, onClose }: { suspec
           <div><dt>의심 이유</dt><dd className="small-dd">{s.suspicionText}</dd></div>
         </dl>
       </div>
-      <div className="file-traits">
-        <strong>판정 관련 특징</strong>
-        {s.traits.length ? (
-          <ul>{s.traits.map((t) => <li key={t.traitCode}>{t.description}</li>)}</ul>
-        ) : (
-          <p className="muted small">이 사건 판정에 쓰이는 특별한 특징이 없습니다.</p>
-        )}
-      </div>
+      {(s.pokedexText || s.traits.length > 0) && (
+        <div className="file-traits">
+          {s.pokedexText && (
+            <>
+              <strong>도감 설명</strong>
+              <p>{s.pokedexText}</p>
+            </>
+          )}
+          {s.traits.length > 0 && (
+            <div className="file-judgment">
+              <strong>판정 관련 특징</strong>
+              <ul>{s.traits.map((t) => <li key={t.traitCode}>{t.description}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
       <p className="muted small">데이터 출처: PokéAPI (도감 번호 {s.pokemonId}) · 키·몸무게는 원본 단위(dm·hg)를 m·kg로 바꿔 표시</p>
     </Modal>
   )

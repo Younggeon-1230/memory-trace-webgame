@@ -134,6 +134,7 @@ function buildState(db: Db, s: SessionRow): GameState {
         heightM: p.heightDm / 10, weightKg: p.weightHg / 10,
         types: [p.type1, p.type2].filter((t): t is string => !!t), color: p.color, shape: p.shape,
         traits: traits.filter((t) => t.pokemonId === p.id && t.isJudgment).map((t) => ({ traitCode: t.traitCode, description: t.description })),
+        pokedexText: traits.find((t) => t.pokemonId === p.id)?.sourceText ?? null,
         suspicionText: cs.suspicionText, status: st.status, basisClueId: st.basisClueId,
       }
     }),

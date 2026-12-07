@@ -204,7 +204,11 @@ a { color: var(--accent); }
 .file-facts .small-dd { font-size: .8rem; font-weight: 400; line-height: 1.5; }
 .file-traits { margin: 16px 0 10px; padding: 14px 16px; border: 1px solid var(--line); }
 .file-traits strong { color: var(--ink); font-size: .88rem; }
-.file-traits ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted-light); font-size: .86rem; }
+.file-traits p { margin: 8px 0 0; color: var(--muted-light); font-size: .86rem; line-height: 1.7; }
+.file-traits ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink); font-size: .86rem; }
+.file-judgment { padding: 10px 12px; border-left: 2px solid var(--accent); background: rgba(202, 160, 90, .08); }
+.file-traits p + .file-judgment { margin-top: 12px; }
+.file-judgment strong { color: var(--accent); }
 
 /* ───────── 결과 ───────── */
 .result-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 20px; }

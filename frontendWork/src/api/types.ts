@@ -52,6 +52,8 @@ export type Suspect = {
   color: string
   shape: string
   traits: { traitCode: string; description: string }[]
+  /** 도감 원문. 데이터가 없으면 null */
+  pokedexText: string | null
   suspicionText: string
   status: SuspectStatus
   basisClueId: number | null
