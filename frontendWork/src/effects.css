@@ -1,0 +1,71 @@
+/*
+ * 배제·지목 시각 효과. 강도와 길이는 아래 변수만 바꾸면 된다.
+ * (두 번째 지목 실패 뒤 결과 화면으로 넘어가는 시간도 --fx-duration을 따른다)
+ */
+:root {
+  --fx-duration: .5s;                      /* 흔들림·번쩍임·도장·깜박임 길이 */
+  --fx-float-duration: .8s;                /* 감점 숫자가 떠오르며 사라지는 길이 */
+  --fx-shake: 8px;                         /* 카드가 좌우로 흔들리는 폭 */
+  --fx-flash: rgba(224, 122, 106, .45);    /* 붉은 번쩍임 색과 진하기 */
+  --fx-edge: 110px;                        /* 화면 가장자리 번쩍임 두께 */
+  --fx-float: 40px;                        /* 감점 숫자가 올라가는 거리 */
+  --fx-stamp-scale: 2.4;                   /* 도장이 찍히기 전 크기 */
+}
+
+/* ───────── 틀린 배제: 카드 흔들림 + 붉은 번쩍임 ─────────
+   같은 효과를 연달아 다시 시작하려면 애니메이션 이름이 달라져야 해서 0·1 두 벌을 둔다. */
+.suspect-card { position: relative; }
+.suspect-card.fx-wrong-0 { animation: fx-shake-0 var(--fx-duration) ease-in-out; }
+.suspect-card.fx-wrong-1 { animation: fx-shake-1 var(--fx-duration) ease-in-out; }
+@keyframes fx-shake-0 {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(calc(-1 * var(--fx-shake))); box-shadow: inset 0 0 0 100px var(--fx-flash); }
+  40%, 80% { transform: translateX(var(--fx-shake)); }
+}
+@keyframes fx-shake-1 {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(calc(-1 * var(--fx-shake))); box-shadow: inset 0 0 0 100px var(--fx-flash); }
+  40%, 80% { transform: translateX(var(--fx-shake)); }
+}
+
+/* 감점 숫자 */
+.fx-delta {
+  position: absolute; z-index: 2; top: 8px; right: 14px; color: var(--bad); font: 800 1.5rem/1 var(--mono);
+  pointer-events: none; animation: fx-float var(--fx-float-duration) ease-out forwards;
+}
+@keyframes fx-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(calc(-1 * var(--fx-float))); } }
+
+/* ───────── 틀린 지목: 화면 가장자리 번쩍임 + 감점 + 남은 지목 깜박임 ───────── */
+.fx-edge {
+  position: fixed; z-index: 15; inset: 0; display: grid; place-items: center; pointer-events: none;
+  opacity: 0; animation: fx-fade var(--fx-float-duration) ease-out;
+  box-shadow: inset 0 0 var(--fx-edge) calc(var(--fx-edge) / 4) var(--fx-flash);
+}
+@keyframes fx-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.fx-edge .fx-delta { position: static; font-size: 3.4rem; }
+.status-items .fx-blink-0 dd { animation: fx-blink-0 var(--fx-duration) steps(1) 2; }
+.status-items .fx-blink-1 dd { animation: fx-blink-1 var(--fx-duration) steps(1) 2; }
+@keyframes fx-blink-0 { 0% { color: var(--bad); opacity: 1; } 50% { color: var(--bad); opacity: .15; } }
+@keyframes fx-blink-1 { 0% { color: var(--bad); opacity: 1; } 50% { color: var(--bad); opacity: .15; } }
+
+/* ───────── 올바른 배제: 도장 + 흐려짐. 도장은 배제된 카드에 계속 남는다 ───────── */
+.stamp {
+  position: absolute; z-index: 1; top: 44px; left: 30px; padding: 6px 12px; border: 3px double var(--bad); border-radius: 4px;
+  color: var(--bad); background: rgba(10, 16, 20, .75); font: 800 1.05rem/1 var(--sans); letter-spacing: .18em;
+  transform: rotate(-14deg); pointer-events: none;
+}
+.fx-stamp .stamp { animation: fx-stamp var(--fx-duration) cubic-bezier(.2, .9, .3, 1.2); }
+.fx-stamp .sprite { animation: fx-dim var(--fx-duration) ease-in; }
+@keyframes fx-stamp { from { opacity: 0; transform: rotate(-14deg) scale(var(--fx-stamp-scale)); } to { opacity: 1; transform: rotate(-14deg) scale(1); } }
+@keyframes fx-dim { from { opacity: 1; filter: grayscale(0); } }
+
+/* 움직임을 줄이는 설정: 위치·크기는 그대로 두고 색과 밝기만 바꾼다 */
+@media (prefers-reduced-motion: reduce) {
+  .suspect-card.fx-wrong-0 { animation-name: fx-tint-0; }
+  .suspect-card.fx-wrong-1 { animation-name: fx-tint-1; }
+  .fx-delta { animation-name: fx-fade; }
+  .fx-stamp .stamp { animation-name: fx-appear; }
+}
+@keyframes fx-tint-0 { 30% { box-shadow: inset 0 0 0 100px var(--fx-flash); } }
+@keyframes fx-tint-1 { 30% { box-shadow: inset 0 0 0 100px var(--fx-flash); } }
+@keyframes fx-appear { from { opacity: 0; } }

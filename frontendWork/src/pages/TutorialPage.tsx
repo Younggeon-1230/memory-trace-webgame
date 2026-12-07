@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import CardFx from '../components/CardFx'
 import Modal from '../components/Modal'
 import SceneImage from '../components/SceneImage'
 import StatusBar from '../components/StatusBar'
@@ -12,6 +13,7 @@ import {
   culpritId, hints, playSteps, stepLines, tutorialCase, tutorialClue, tutorialDictionaryText, tutorialSuspects,
   type TutorialStep,
 } from '../tutorial/tutorialData'
+import { cardFxClass, useActionFx } from '../lib/actionFx'
 
 export default function TutorialPage() {
   // 같은 화면에서 [게임 방법]을 다시 누르면 처음부터 시작한다
@@ -33,6 +35,7 @@ function TutorialRun() {
   const [hint, setHint] = useState('')
   const [fileId, setFileId] = useState<number | null>(null)
   const [openedIds, setOpenedIds] = useState<number[]>([])
+  const [fx, playFx] = useActionFx()
 
   useEffect(() => clearLanding(), [clearLanding])
 
@@ -97,7 +100,12 @@ function TutorialRun() {
   const exclude = (suspect: Suspect) => {
     if (!selected) return setHint(hints.selectClueFirst)
     // 틀려도 감점 없이 다시 해 본다
-    if (suspect.types.includes('fire')) return setHint(hints.wrongExclusion)
+    if (suspect.types.includes('fire')) {
+      // 감점이 없으므로 숫자 없이 효과만
+      playFx('wrong-exclusion', suspect.caseSuspectId)
+      return setHint(hints.wrongExclusion)
+    }
+    playFx('stamp', suspect.caseSuspectId)
     setExcludedId(suspect.caseSuspectId)
     setSelected(false)
     goTo('accuse', hints.rightExclusion)
@@ -205,7 +213,8 @@ function TutorialRun() {
             {suspects.map((s) => {
               const out = s.status !== 'ACTIVE'
               return (
-                <article key={s.caseSuspectId} className={`suspect-card ${out ? 'is-out' : ''}`}>
+                <article key={s.caseSuspectId} className={`suspect-card ${out ? 'is-out' : ''} ${cardFxClass(fx, s.caseSuspectId)}`}>
+                  <CardFx fx={fx} suspectId={s.caseSuspectId} status={s.status} />
                   <img className="sprite" src={s.spritePath} alt="" width={96} height={96} />
                   <div className="suspect-body">
                     <strong className="suspect-name">{s.nameKo}</strong>

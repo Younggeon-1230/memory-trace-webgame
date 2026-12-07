@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, isOutcomeUnknown, newRequestId, type ActionResponse, type Clue, type GameState, type Suspect } from '../api'
+import CardFx from '../components/CardFx'
 import Modal from '../components/Modal'
 import SceneImage from '../components/SceneImage'
 import StatusBar from '../components/StatusBar'
 import SuspectFile from '../components/SuspectFile'
+import { cardFxClass, fxDurationMs, useActionFx } from '../lib/actionFx'
 import { caseLabel, STATUS_KO } from '../lib/labels'
 
 type Feedback = { tone: 'ok' | 'bad' | 'info'; title: string; text?: string; rebuttal?: string; unknown?: boolean }
@@ -40,6 +42,10 @@ export default function GamePage() {
   // 서버가 CASE_UNAVAILABLE로 거절한 세션. 같은 요청을 반복하지 않도록 행동을 잠근다 (새로고침하면 다시 시도)
   const [blockedId, setBlockedId] = useState<number | null>(null)
   const blocked = blockedId === id
+  const [fx, playFx] = useActionFx()
+  // 마지막 지목 실패는 효과를 보여 준 뒤 결과 화면으로 간다. 그 전에 화면을 벗어나면 취소한다
+  const leaveTimerRef = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(leaveTimerRef.current), [])
 
   // 새 수사의 브리핑은 한 번만 연다. 라우터 state는 새로고침해도 남으므로, 위에서 읽은 뒤 비운다
   useEffect(() => {
@@ -75,7 +81,9 @@ export default function GamePage() {
   const finishResponse = useCallback((r: ActionResponse, onDone: (r: ActionResponse) => void) => {
     setState(r.state)
     onDone(r)
-    if (r.state.status !== 'IN_PROGRESS') navigate(`/result/${id}`)
+    if (r.state.status === 'IN_PROGRESS') return
+    if (r.result === 'FAIL') leaveTimerRef.current = window.setTimeout(() => navigate(`/result/${id}`), fxDurationMs() + 300)
+    else navigate(`/result/${id}`)
   }, [id, navigate])
 
   /** 결과를 모르는 행동이 있을 때 현재 상태를 서버에서 다시 받아 확인하고 pending을 지운다 */
@@ -150,6 +158,7 @@ export default function GamePage() {
 
   const collectedScene = state.sceneAreas.filter((a) => a.collected).length
   const active = state.suspects.filter((s) => s.status === 'ACTIVE')
+  const ended = state.status !== 'IN_PROGRESS'
 
   const investigate = (clueId: number) => {
     if (busy || blocked) return
@@ -176,16 +185,23 @@ export default function GamePage() {
       const { clueId } = c.clue
       const { caseSuspectId } = c.suspect
       perform(`EXC:${clueId}:${caseSuspectId}`, (requestId) => api.exclude(id, { requestId, clueId, caseSuspectId }), (r) => {
-        if (r.result === 'SUCCESS') { setSelectedClueId(null); setFeedback({ tone: 'ok', title: '배제 성공', text: r.message }) }
-        else if (r.result === 'FAIL') setFeedback({ tone: 'bad', title: `배제 실패 · ${r.scoreDelta}점`, text: r.message, rebuttal: r.rebuttalText })
-        else setFeedback({ tone: 'info', title: r.message })
+        if (r.result === 'SUCCESS') {
+          playFx('stamp', caseSuspectId)
+          setSelectedClueId(null)
+          setFeedback({ tone: 'ok', title: '배제 성공', text: r.message })
+        } else if (r.result === 'FAIL') {
+          playFx('wrong-exclusion', caseSuspectId, r.scoreDelta)
+          setFeedback({ tone: 'bad', title: `배제 실패 · ${r.scoreDelta}점`, text: r.message, rebuttal: r.rebuttalText })
+        } else setFeedback({ tone: 'info', title: r.message })
       })
     } else {
       setAccuseOpen(false)
       const { caseSuspectId } = c.suspect
       perform(`ACC:${caseSuspectId}`, (requestId) => api.accuse(id, { requestId, caseSuspectId }), (r) => {
-        if (r.result === 'FAIL') setFeedback({ tone: 'bad', title: `지목 실패 · ${r.scoreDelta}점`, text: r.message })
-        else if (r.result === 'REJECTED') setFeedback({ tone: 'info', title: r.message })
+        if (r.result === 'FAIL') {
+          playFx('wrong-accusation', caseSuspectId, r.scoreDelta)
+          setFeedback({ tone: 'bad', title: `지목 실패 · ${r.scoreDelta}점`, text: r.message })
+        } else if (r.result === 'REJECTED') setFeedback({ tone: 'info', title: r.message })
       })
     }
   }
@@ -199,10 +215,10 @@ export default function GamePage() {
         items={[
           { label: '점수', value: state.score },
           { label: '조사', value: `${collectedScene}/${state.sceneAreas.length}` },
-          { label: '남은 지목', value: `${state.accusationsLeft}회` },
+          { label: '남은 지목', value: `${state.accusationsLeft}회`, className: fx?.kind === 'wrong-accusation' ? `fx-blink-${fx.seq % 2}` : undefined },
         ]}
       >
-        <button type="button" className="primary-link accuse-button" onClick={() => setAccuseOpen(true)} disabled={busy || blocked}>지목하기</button>
+        <button type="button" className="primary-link accuse-button" onClick={() => setAccuseOpen(true)} disabled={busy || blocked || ended}>지목하기</button>
       </StatusBar>
 
       <div className="game-main">
@@ -219,7 +235,7 @@ export default function GamePage() {
                   style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }}
                   onClick={() => (a.collected ? setSelectedClueId(a.clueId) : investigate(a.clueId))}
                   aria-label={a.collected ? `조사 완료: ${clue?.name}` : '조사하지 않은 곳'}
-                  disabled={busy || (blocked && !a.collected)}
+                  disabled={busy || ((blocked || ended) && !a.collected)}
                 >
                   {a.collected && <span className="hotspot-tag">{clue?.clueCode} ✓</span>}
                 </button>
@@ -296,7 +312,8 @@ export default function GamePage() {
         {state.suspects.map((s) => {
           const out = s.status !== 'ACTIVE'
           return (
-            <article key={s.caseSuspectId} className={`suspect-card ${out ? 'is-out' : ''}`}>
+            <article key={s.caseSuspectId} className={`suspect-card ${out ? 'is-out' : ''} ${cardFxClass(fx, s.caseSuspectId)}`}>
+              <CardFx fx={fx} suspectId={s.caseSuspectId} status={s.status} />
               <img className="sprite" src={s.spritePath} alt="" width={96} height={96} />
               <div className="suspect-body">
                 <strong className="suspect-name">{s.nameKo}</strong>
@@ -312,7 +329,7 @@ export default function GamePage() {
                     <button
                       type="button"
                       className="dark-button small"
-                      disabled={!selectedClue || busy || blocked}
+                      disabled={!selectedClue || busy || blocked || ended}
                       title={selectedClue ? undefined : '먼저 증거 수첩에서 증거를 고르세요'}
                       onClick={() => selectedClue && setConfirm({ kind: 'exclude', clue: selectedClue, suspect: s })}
                     >배제</button>
@@ -323,6 +340,12 @@ export default function GamePage() {
           )
         })}
       </section>
+
+      {fx?.kind === 'wrong-accusation' && (
+        <div key={fx.seq} className="fx-edge" aria-hidden="true">
+          {fx.delta < 0 && <span className="fx-delta">{fx.delta}</span>}
+        </div>
+      )}
 
       {briefingOpen && (
         <Modal title={state.case.title} eyebrow={`CASE BRIEFING · ${caseLabel(state.case.caseCode)}`} onClose={() => setBriefingOpen(false)}>
