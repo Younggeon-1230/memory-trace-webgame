@@ -3,12 +3,13 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import Modal from '../components/Modal'
 import SceneImage from '../components/SceneImage'
+import StatusBar from '../components/StatusBar'
 import SuspectFile from '../components/SuspectFile'
 import ProfessorGuide from '../components/tutorial/ProfessorGuide'
 import TutorialSummary from '../components/tutorial/TutorialSummary'
 import type { Suspect } from '../api/types'
 import {
-  culpritId, hints, stepLines, tutorialCase, tutorialClue, tutorialDictionaryText, tutorialSuspects,
+  culpritId, hints, playSteps, stepLines, tutorialCase, tutorialClue, tutorialDictionaryText, tutorialSuspects,
   type TutorialStep,
 } from '../tutorial/tutorialData'
 
@@ -116,21 +117,29 @@ function TutorialRun() {
   const remaining = suspects.filter((s) => s.status === 'ACTIVE')
   const fileSuspect = suspects.find((s) => s.caseSuspectId === fileId)
   const area = tutorialClue.area
+  const progress = step === 'intro' ? '시작 전' : step === 'done' ? '완료' : `${playSteps.indexOf(step) + 1}/${playSteps.length}`
 
   return (
     <main className="page tutorial-page">
-      <div className="tutorial-head">
-        <div>
-          <p className="eyebrow"><span /> TRAINING CASE</p>
-          <h1>《{tutorialCase.title}》</h1>
-          <p className="muted small">조작을 익히는 연습입니다. 점수와 기록은 남지 않습니다.</p>
-        </div>
+      <StatusBar
+        title={`《${tutorialCase.title}》`}
+        items={[
+          { label: '진행', value: progress },
+          { label: '조사', value: `${collected ? 1 : 0}/1` },
+          { label: '남은 지목', value: '2회' },
+        ]}
+      >
         {step !== 'done' && (
-          <div className="tutorial-actions">
-            {step !== 'intro' && <button type="button" className="primary-link" onClick={() => setAccuseOpen(true)}>지목하기</button>}
-            <button type="button" className="outline-button" onClick={leave}>{firstRun ? '건너뛰기' : '나가기'}</button>
-          </div>
+          <>
+            <button type="button" className="outline-button small" onClick={leave}>{firstRun ? '건너뛰기' : '나가기'}</button>
+            {step !== 'intro' && <button type="button" className="primary-link accuse-button" onClick={() => setAccuseOpen(true)}>지목하기</button>}
+          </>
         )}
+      </StatusBar>
+
+      <div className="tutorial-head">
+        <p className="eyebrow"><span /> TRAINING CASE</p>
+        <p className="muted small">조작을 익히는 연습입니다. 점수와 기록은 남지 않습니다.</p>
       </div>
 
       <ProfessorGuide lines={stepLines[step]} hint={hint} spaced={step === 'intro'}>

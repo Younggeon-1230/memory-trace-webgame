@@ -95,18 +95,33 @@ a { color: var(--accent); }
 
 /* ───────── 게임 화면 ───────── */
 .game-shell { display: flex; min-height: 100vh; flex-direction: column; gap: 14px; padding: 0 16px 16px; background: var(--bg); }
-.game-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 0 -16px; padding: 12px 16px;
-  border-bottom: 1px solid var(--line); background: var(--panel);
+.status-bar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; margin: 0 -16px; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel); white-space: nowrap;
 }
-.game-bar-left { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.status-bar button, .status-bar .back-link { flex-shrink: 0; }
 .back-link { color: var(--muted-light); font-size: .85rem; text-decoration: none; }
-.game-bar h1 { margin: 0; color: var(--ink); font-size: 1.05rem; font-weight: 700; }
-.game-stats { display: flex; gap: 22px; margin: 0; }
-.game-stats div { display: flex; align-items: baseline; gap: 6px; }
-.game-stats dt { color: var(--muted); font-size: .78rem; }
-.game-stats dd { margin: 0; color: var(--ink); font: 700 1rem/1 var(--mono); }
+.status-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--ink); font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; }
+.status-items { display: flex; flex-shrink: 0; gap: 22px; margin: 0; }
+.status-items div { display: flex; align-items: baseline; gap: 6px; }
+.status-items dt { color: var(--muted); font-size: .78rem; }
+.status-items dd { margin: 0; color: var(--ink); font: 700 1rem/1 var(--mono); }
 .accuse-button { min-height: 40px; }
+@media (max-width: 860px) {
+  .status-bar { gap: 10px; }
+  .status-bar .back-link span, .status-title .case-code { display: none; }
+  .status-title { font-size: .95rem; }
+  .status-items { gap: 12px; }
+  .status-items div { flex-direction: column; align-items: center; gap: 3px; }
+  .status-items dt { font-size: .68rem; }
+  .status-items dd { font-size: .86rem; }
+  .status-bar .accuse-button { padding: 0 12px; }
+}
+@media (max-width: 480px) {
+  .status-bar { gap: 6px; padding: 8px; }
+  .status-items { gap: 8px; }
+  .status-bar .outline-button.small, .status-bar .accuse-button { padding: 0 8px; font-size: .76rem; }
+}
 .game-main { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(300px, 1fr); gap: 14px; align-items: stretch; }
 .scene { display: flex; flex-direction: column; gap: 8px; }
 .scene-frame { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line-light); background: #090e12; overflow: hidden; user-select: none; }
@@ -280,7 +295,6 @@ a { color: var(--accent); }
   .page { width: min(100% - 32px, 1180px); padding-top: 32px; }
   .step-list, .case-grid, .best-grid { grid-template-columns: 1fr; }
   .suspect-row { grid-template-columns: 1fr; }
-  .game-stats { gap: 14px; }
   .file-grid { grid-template-columns: 1fr; }
   .result-story, .auth-card, .modal { padding: 24px; }
   .topnav { gap: 14px; }
@@ -290,11 +304,8 @@ a { color: var(--accent); }
 
 /* 튜토리얼 연습 화면 */
 .tutorial-page { display: flex; flex-direction: column; gap: 14px; padding-top: 28px; }
-.tutorial-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .tutorial-head .eyebrow { margin-bottom: 8px; }
-.tutorial-head h1 { margin: 0 0 6px; color: var(--ink); font-size: 1.5rem; }
-.tutorial-head p { margin: 0; }
-.tutorial-actions { display: flex; gap: 8px; }
+.tutorial-head p:last-child { margin: 0; }
 .tutorial-guide, .tutorial-summary { padding: 16px 18px; border: 1px solid var(--line-light); border-left: 3px solid var(--accent); background: var(--panel); }
 .tutorial-guide strong { color: var(--accent); font-size: .82rem; }
 .tutorial-guide p, .tutorial-summary p { margin: 6px 0 0; color: var(--ink); font-size: .92rem; line-height: 1.6; }

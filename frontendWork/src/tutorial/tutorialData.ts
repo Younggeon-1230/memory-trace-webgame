@@ -40,6 +40,9 @@ export const culpritId = 37
 
 export type TutorialStep = 'intro' | 'investigate' | 'notebook' | 'dictionary' | 'file' | 'exclude' | 'accuse' | 'done'
 
+/** 상태 바의 진행 표시에 세는 단계 (시작·완료 화면 제외) */
+export const playSteps: TutorialStep[] = ['investigate', 'notebook', 'dictionary', 'file', 'exclude', 'accuse']
+
 export const stepLines: Record<TutorialStep, string[]> = {
   intro: [
     '어서 오너라! 본격적인 수사 전에 아주 간단한 연습부터 해보자꾸나.',

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, isOutcomeUnknown, newRequestId, type ActionResponse, type Clue, type GameState, type Suspect } from '../api'
 import Modal from '../components/Modal'
 import SceneImage from '../components/SceneImage'
+import StatusBar from '../components/StatusBar'
 import SuspectFile from '../components/SuspectFile'
 import { caseLabel, STATUS_KO } from '../lib/labels'
 
@@ -191,19 +192,18 @@ export default function GamePage() {
 
   return (
     <div className="game-shell">
-      <header className="game-bar">
-        <div className="game-bar-left">
-          <Link to="/cases" className="back-link">← 사건 목록</Link>
-          <h1><span className="case-code">{caseLabel(state.case.caseCode)}</span> {state.case.title}</h1>
-          <button type="button" className="outline-button small" onClick={() => setBriefingOpen(true)}>브리핑</button>
-        </div>
-        <dl className="game-stats">
-          <div><dt>조사</dt><dd>{collectedScene} / {state.sceneAreas.length}</dd></div>
-          <div><dt>점수</dt><dd>{state.score}</dd></div>
-          <div><dt>남은 지목</dt><dd>{state.accusationsLeft}회</dd></div>
-        </dl>
+      <StatusBar
+        lead={<Link to="/cases" className="back-link" aria-label="사건 목록">←<span> 사건 목록</span></Link>}
+        title={<><span className="case-code">{caseLabel(state.case.caseCode)}</span> {state.case.title}</>}
+        extra={<button type="button" className="outline-button small" onClick={() => setBriefingOpen(true)}>브리핑</button>}
+        items={[
+          { label: '점수', value: state.score },
+          { label: '조사', value: `${collectedScene}/${state.sceneAreas.length}` },
+          { label: '남은 지목', value: `${state.accusationsLeft}회` },
+        ]}
+      >
         <button type="button" className="primary-link accuse-button" onClick={() => setAccuseOpen(true)} disabled={busy || blocked}>지목하기</button>
-      </header>
+      </StatusBar>
 
       <div className="game-main">
         <section className="scene" aria-label="사건 현장">
