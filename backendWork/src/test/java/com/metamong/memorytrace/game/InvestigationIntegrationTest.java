@@ -371,8 +371,8 @@ class InvestigationIntegrationTest extends ActionIntegrationSupport {
                 assertThat(fieldNames(entry)).containsExactly("basisText"));
         assertThat(state.get("suspects")).hasSize(4).allSatisfy(suspect -> {
             assertThat(fieldNames(suspect)).containsExactlyInAnyOrder("caseSuspectId", "pokemonId", "nameKo",
-                    "spritePath", "heightM", "weightKg", "types", "color", "shape", "traits", "suspicionText",
-                    "status", "basisClueId");
+                    "spritePath", "heightM", "weightKg", "types", "color", "shape", "traits", "pokedexText",
+                    "suspicionText", "status", "basisClueId");
             assertThat(suspect.get("traits")).allSatisfy(trait ->
                     assertThat(fieldNames(trait)).containsExactlyInAnyOrder("traitCode", "description"));
         });

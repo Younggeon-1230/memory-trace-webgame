@@ -60,7 +60,7 @@ class EntityMappingIntegrationTest extends IntegrationTestSupport {
     void readsEveryEntity() {
         assertThat(users.findAll()).hasSize(2);
         assertThat(pokemon.findAll()).hasSize(12);
-        assertThat(traits.findAll()).hasSize(3);
+        assertThat(traits.findAll()).hasSize(12);
         assertThat(cases.findAll()).hasSize(3);
         assertThat(suspects.findAll()).hasSize(12);
         assertThat(rules.findAll()).hasSize(7);

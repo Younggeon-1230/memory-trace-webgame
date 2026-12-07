@@ -20,12 +20,13 @@ public record SuspectDto(
         String color,
         String shape,
         List<TraitDto> traits,
+        String pokedexText,
         String suspicionText,
         SuspectStatus status,
         Long basisClueId) {
 
     /** m·kg 변환은 표시용으로 여기에서만 한다. 판정은 DB의 dm·hg 정수로 한다. */
-    public static SuspectDto of(SessionSuspect sessionSuspect, List<TraitDto> traits) {
+    public static SuspectDto of(SessionSuspect sessionSuspect, List<TraitDto> traits, String pokedexText) {
         CaseSuspect caseSuspect = sessionSuspect.getCaseSuspect();
         Pokemon pokemon = caseSuspect.getPokemon();
         return new SuspectDto(
@@ -39,6 +40,7 @@ public record SuspectDto(
                 pokemon.getColor(),
                 pokemon.getShape(),
                 traits,
+                pokedexText,
                 Objects.requireNonNullElse(caseSuspect.getSuspicionText(), ""),
                 sessionSuspect.getStatus(),
                 sessionSuspect.getBasisClue() == null ? null : sessionSuspect.getBasisClue().getId());

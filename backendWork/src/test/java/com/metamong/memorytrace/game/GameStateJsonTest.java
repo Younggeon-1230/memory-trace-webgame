@@ -53,7 +53,7 @@ class GameStateJsonTest {
 
     @Test
     void convertsDecimetersAndHectograms() {
-        SuspectDto dto = SuspectDto.of(suspect("flying", "의심"), List.of());
+        SuspectDto dto = SuspectDto.of(suspect("flying", "의심"), List.of(), null);
 
         assertThat(dto.heightM()).isEqualByComparingTo(new BigDecimal("0.3"));
         assertThat(dto.weightKg()).isEqualByComparingTo(new BigDecimal("2"));
@@ -63,7 +63,7 @@ class GameStateJsonTest {
 
     @Test
     void singleTypeAndMissingSuspicionText() {
-        SuspectDto dto = SuspectDto.of(suspect(null, null), List.of());
+        SuspectDto dto = SuspectDto.of(suspect(null, null), List.of(), null);
 
         assertThat(dto.types()).containsExactly("normal");
         assertThat(dto.suspicionText()).isEmpty();
@@ -75,7 +75,7 @@ class GameStateJsonTest {
                 LocalDateTime.of(2026, 12, 1, 20, 1, 0));
         GameStateResponse state = new GameStateResponse(1L, SessionStatus.IN_PROGRESS, 100, 2, 0,
                 new CaseInfoDto(3L, "CASE03", "제목", "소개", "/scenes/a.webp"),
-                List.of(), List.of(clue), List.of(), List.of(SuspectDto.of(suspect(null, null), List.of())));
+                List.of(), List.of(clue), List.of(), List.of(SuspectDto.of(suspect(null, null), List.of(), null)));
 
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(state));
 

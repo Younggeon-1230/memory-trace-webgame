@@ -16,6 +16,8 @@ import com.metamong.memorytrace.game.entity.SessionClue;
 import com.metamong.memorytrace.game.entity.SessionSuspect;
 import com.metamong.memorytrace.game.repository.SessionClueRepository;
 import com.metamong.memorytrace.game.repository.SessionSuspectRepository;
+import com.metamong.memorytrace.pokemon.entity.PokemonTrait;
+import com.metamong.memorytrace.pokemon.entity.TraitSourceType;
 import com.metamong.memorytrace.pokemon.repository.PokemonTraitRepository;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -81,13 +83,23 @@ public class GameStateAssembler {
         List<Integer> pokemonIds = suspects.stream()
                 .map(suspect -> suspect.getCaseSuspect().getPokemon().getId())
                 .toList();
-        Map<Integer, List<TraitDto>> traits = pokemonTraitRepository
-                .findByPokemonIdInAndJudgmentTrueOrderById(pokemonIds).stream()
+        List<PokemonTrait> rows = pokemonTraitRepository.findByPokemonIdInOrderById(pokemonIds);
+        // 특징 목록에는 판정에 쓰는 것(is_judgment)만 담는다
+        Map<Integer, List<TraitDto>> traits = rows.stream()
+                .filter(PokemonTrait::isJudgment)
                 .collect(Collectors.groupingBy(trait -> trait.getPokemon().getId(),
                         Collectors.mapping(TraitDto::from, Collectors.toList())));
+        // 도감 설명은 is_judgment와 관계없이 도감 원문이다. 포켓몬당 하나(여러 개면 먼저 넣은 행)
+        Map<Integer, String> pokedexTexts = rows.stream()
+                .filter(trait -> trait.getSourceType() == TraitSourceType.POKEDEX && trait.getSourceText() != null)
+                .collect(Collectors.toMap(trait -> trait.getPokemon().getId(), PokemonTrait::getSourceText,
+                        (first, later) -> first));
         return suspects.stream()
-                .map(suspect -> SuspectDto.of(suspect,
-                        traits.getOrDefault(suspect.getCaseSuspect().getPokemon().getId(), List.of())))
+                .map(suspect -> {
+                    Integer pokemonId = suspect.getCaseSuspect().getPokemon().getId();
+                    return SuspectDto.of(suspect, traits.getOrDefault(pokemonId, List.of()),
+                            pokedexTexts.get(pokemonId));
+                })
                 .toList();
     }
 }

@@ -1,4 +1,6 @@
-# REST API 명세 (v0.5)
+# REST API 명세 (v0.6)
+
+> v0.6 (12/7): 용의자에 도감 설명 `pokedexText` 추가.
 
 > v0.5 (11/28): 검증되지 않은 사건의 진행 중 세션은 행동을 `409 CASE_UNAVAILABLE`로 차단. `requestId`는 UUID v4만 허용.
 
@@ -194,6 +196,7 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
       "heightM": 0.3, "weightKg": 2.0,
       "types": ["normal", "flying"], "color": "brown", "shape": "wings",
       "traits": [ { "traitCode": "…", "description": "…" } ],
+      "pokedexText": "…",
       "suspicionText": "…",
       "status": "ACTIVE",
       "basisClueId": null
@@ -210,6 +213,7 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 | `clues` | **수집한 단서만** (SCENE + 자동 생성된 INFERENCE). `rule_id`, `is_core`, `rebuttal_text`는 절대 보내지 않음 |
 | `traceDictionary` | 이 사건 단서들에 연결된 evidence_rule의 `basis_text` 목록. **어느 단서에 어떤 규칙이 붙었는지는 보내지 않음** (규칙 없는 함정 단서가 드러나지 않도록) |
 | `suspects.traits` | `is_judgment = TRUE`인 특징만 |
+| `suspects.pokedexText` | 그 포켓몬의 `source_type = 'POKEDEX'` 행의 `source_text`(도감 원문). `is_judgment`와 무관, 없으면 `null`. 판정에 쓰지 않는 특징의 코드·요약과 `source_version`은 보내지 않음 |
 | `heightM`, `weightKg` | DB의 dm·hg를 ÷10 해서 표시용으로 변환. 판정은 서버에서 정수 dm·hg로만 |
 | 정답, `truth_text` 등 | 진행 중에는 절대 포함하지 않음 → 결과 API에서만 |
 

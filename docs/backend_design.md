@@ -301,8 +301,10 @@ UNIQUE `uk_action_request(request_id)`, `uk_action_dedup(session_id, dedup_key)`
 | `sceneAreas[]`: `SceneAreaDto{clueId, x, y, w, h, collected}` | SCENE 단서 전부 | `displayOrder` |
 | `clues[]`: `ClueDto{clueId, clueCode, kind, name, summary, detailText, collectedAt}` | **수집한 것만** | `displayOrder` (수집 시각 순 아님) |
 | `traceDictionary[]`: `TraceEntryDto{basisText}` | 이 사건 단서에 연결된 규칙, 중복 제거(수집 여부 무관) | `ruleId` |
-| `suspects[]`: `SuspectDto{caseSuspectId, pokemonId, nameKo, spritePath, heightM, weightKg, types[], color, shape, traits[], suspicionText, status, basisClueId}` | 4명 | `case_suspect.displayOrder` |
+| `suspects[]`: `SuspectDto{caseSuspectId, pokemonId, nameKo, spritePath, heightM, weightKg, types[], color, shape, traits[], pokedexText, suspicionText, status, basisClueId}` | 4명 | `case_suspect.displayOrder` |
 | `traits[]`: `TraitDto{traitCode, description}` | `judgment = true`만 | `traitId` |
+
+- `pokedexText`는 그 포켓몬의 `source_type = POKEDEX` 행의 `source_text`(없으면 `null`)입니다. 포켓몬당 하나이며, 파이리·브케인·고라파덕은 기존 특징 행의 원문을 쓰므로 `trait_code`로 고르지 않습니다.
 
 - `heightM = heightDm ÷ 10`, `weightKg = weightHg ÷ 10`은 이 DTO를 만들 때만 계산합니다(`BigDecimal`). `types`는 `type2`가 null이면 1개.
 - `spritePath`는 DB의 `sprite_path`를 그대로 보냅니다.
@@ -373,7 +375,7 @@ UNIQUE `uk_action_request(request_id)`, `uk_action_dedup(session_id, dedup_key)`
 | `rebuttal_text` | EXCLUDE가 FAIL인 `ActionResponse.rebuttalText`(재전송 포함)만. `ClueDto`에는 없음 |
 | 미수집 단서의 이름·요약·내용 | GameState에 안 보냄 (`clueId`와 좌표만). REJECTED 메시지에도 이름을 넣지 않음 |
 | 선행 조건(`clue_prerequisite`) | 절대 안 보냄 |
-| `is_judgment=false` 특징, `source_text`, `source_version` | 절대 안 보냄 |
+| `is_judgment=false` 특징의 코드·요약, `source_version` | 절대 안 보냄 (`source_text`는 `source_type = POKEDEX`만 `pokedexText`로 보냄) |
 | 배제 정답표(검증기 계산 결과) | 로그에만 |
 | `password_hash`, `request_id`, `dedup_key` | 절대 안 보냄 |
 

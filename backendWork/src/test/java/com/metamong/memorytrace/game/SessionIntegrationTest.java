@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -168,6 +169,22 @@ class SessionIntegrationTest extends IntegrationTestSupport {
         assertThat(traitCodes).containsExactly("CONSTANT_TAIL_FLAME");
     }
 
+    @Test
+    @DisplayName("모든 용의자에게 도감 원문을 보낸다. 판정 특징 행의 원문도 도감 설명이다")
+    void pokedexTextForEverySuspect() throws Exception {
+        publish(2L);
+
+        Reply reply = start(newUser("pokedex_user"), 2L);
+
+        // CASE 2의 표시 순서: 꼬부기, 코일, 파이리, 브케인
+        List<String> expected = Stream.of(7, 81, 4, 155)
+                .map(pokemonId -> jdbc.queryForObject(
+                        "SELECT source_text FROM pokemon_trait WHERE pokemon_id = ?", String.class, pokemonId))
+                .toList();
+        assertThat(reply.json().get("suspects")).extracting(suspect -> suspect.get("pokedexText").asText())
+                .containsExactlyElementsOf(expected);
+    }
+
     @ParameterizedTest(name = "is_enabled={0}, {1} → 시작 가능 {2}")
     @CsvSource({
             "true,  VALID,   true",
@@ -262,7 +279,7 @@ class SessionIntegrationTest extends IntegrationTestSupport {
                 .containsExactly("basisText"));
         assertThat(state.get("suspects")).isNotEmpty().allSatisfy(suspect -> assertThat(fieldNames(suspect))
                 .containsExactlyInAnyOrder("caseSuspectId", "pokemonId", "nameKo", "spritePath", "heightM",
-                        "weightKg", "types", "color", "shape", "traits", "suspicionText", "status",
+                        "weightKg", "types", "color", "shape", "traits", "pokedexText", "suspicionText", "status",
                         "basisClueId"));
     }
 
