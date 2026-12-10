@@ -157,6 +157,53 @@ class ExclusionIntegrationTest extends ActionIntegrationSupport {
         assertThat(actionCount(sessionId)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("T10(배제): 다른 사건·없는 단서와 용의자는 400, 기록·점수 불변")
+    void targetsOutsideTheCaseAreRejected() throws Exception {
+        long case1Clue = 1L;
+        long case1Suspect = 1L;
+        User player = newUser("exc_target");
+        long sessionId = startSession(player, CASE3);
+        collect(player, sessionId, E2);
+        Map<String, Object> before = sessionRow(sessionId);
+
+        for (long clue : List.of(case1Clue, 999_999L)) {
+            Reply reply = exclude(player, sessionId, newRequestId(), clue, EEVEE);
+            assertThat(reply.status()).isEqualTo(400);
+            assertThat(reply.body()).isEqualTo("""
+                    {"code":"TARGET_NOT_IN_CASE","message":"이 사건의 단서가 아닙니다."}""");
+        }
+        for (long suspect : List.of(case1Suspect, 999_999L)) {
+            Reply reply = exclude(player, sessionId, newRequestId(), E2, suspect);
+            assertThat(reply.status()).isEqualTo(400);
+            assertThat(reply.body()).isEqualTo("""
+                    {"code":"TARGET_NOT_IN_CASE","message":"이 사건의 용의자가 아닙니다."}""");
+        }
+
+        assertThat(sessionRow(sessionId)).isEqualTo(before);
+        assertThat(actionCount(sessionId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("T9(배제): 종료된 세션의 새 배제는 409이고 아무것도 바뀌지 않는다")
+    void endedSessionIsBlocked() throws Exception {
+        User player = newUser("exc_ended");
+        long sessionId = startSession(player, CASE3);
+        collect(player, sessionId, E2);
+        jdbc.update("""
+                UPDATE play_session SET status = 'FAILED', score = 0, active_flag = NULL,
+                    ended_at = '2026-12-05 12:00:00' WHERE session_id = ?
+                """, sessionId);
+        Map<String, Object> before = sessionRow(sessionId);
+
+        Reply reply = exclude(player, sessionId, newRequestId(), E2, EEVEE);
+
+        assertThat(reply.status()).isEqualTo(409);
+        assertThat(reply.json().get("code").asText()).isEqualTo("SESSION_ENDED");
+        assertThat(sessionRow(sessionId)).isEqualTo(before);
+        assertThat(actionCount(sessionId)).isEqualTo(1);
+    }
+
     private void collect(User player, long sessionId, long... clueIds) throws Exception {
         for (long clueId : clueIds) {
             assertThat(investigate(player, sessionId, newRequestId(), clueId).status()).isEqualTo(200);

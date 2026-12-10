@@ -132,6 +132,115 @@ class AccusationIntegrationTest extends ActionIntegrationSupport {
         assertThat(actionCount(sessionId)).isEqualTo(2);
     }
 
+    @Test
+    @DisplayName("T10(지목): 다른 사건·없는 용의자는 400, 지목 횟수·점수 불변")
+    void suspectOutsideTheCaseIsRejected() throws Exception {
+        long case1Suspect = 1L;
+        User player = newUser("acc_target");
+        long sessionId = startSession(player, CASE3);
+        Map<String, Object> before = sessionRow(sessionId);
+
+        for (long suspect : List.of(case1Suspect, 999_999L)) {
+            Reply reply = accuse(player, sessionId, newRequestId(), suspect);
+            assertThat(reply.status()).isEqualTo(400);
+            assertThat(reply.body()).isEqualTo("""
+                    {"code":"TARGET_NOT_IN_CASE","message":"이 사건의 용의자가 아닙니다."}""");
+        }
+
+        assertThat(sessionRow(sessionId)).isEqualTo(before);
+        assertThat(actionCount(sessionId)).isZero();
+    }
+
+    @Test
+    @DisplayName("T3(정답 지목): 보너스를 받은 지목의 재전송은 처음과 같고, 보너스·지목 횟수가 다시 반영되지 않는다")
+    void replaysSolvingAccusationWithoutAddingBonusAgain() throws Exception {
+        User player = newUser("acc_replay");
+        long sessionId = startSession(player, CASE3);
+        for (long clue : List.of(E1, E5, E2, E4)) {
+            investigate(player, sessionId, newRequestId(), clue);
+        }
+        for (long[] pair : new long[][] {{E1, SPEAROW}, {E5, NIDORAN}, {I1, ZIGZAGOON}}) {
+            exclude(player, sessionId, pair[0], pair[1]);
+        }
+        String requestId = newRequestId();
+        Reply original = accuse(player, sessionId, requestId, EEVEE);
+        Map<String, Object> before = sessionRow(sessionId);
+        int rows = actionCount(sessionId);
+
+        Reply replayed = accuse(player, sessionId, requestId, EEVEE);
+
+        assertThat(original.json().get("bonusAwarded").asBoolean()).isTrue();
+        assertThat(replayed.status()).isEqualTo(200);
+        assertThat(replayed.json()).isEqualTo(original.json());
+        assertThat(sessionRow(sessionId)).isEqualTo(before)
+                .containsEntry("score", 110).containsEntry("accusation_count", 1);
+        assertThat(actionCount(sessionId)).isEqualTo(rows);
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("T6(지목·배제): 마지막 오답의 배제와 정답 지목이 동시에 오면, 먼저 처리한 순서대로 보너스가 정해진다")
+    void solvingAccusationAndLastExclusionAtTheSameTime() throws Exception {
+        User player = newUser("acc_race_bonus");
+        long sessionId = startSession(player, CASE3);
+        for (long clue : List.of(E1, E5, E2, E4)) {
+            investigate(player, sessionId, newRequestId(), clue);
+        }
+        exclude(player, sessionId, E1, SPEAROW);
+        exclude(player, sessionId, E5, NIDORAN);
+        // 조사 4 + 추론 1 + 배제 2
+        assertThat(actionCount(sessionId)).isEqualTo(7);
+
+        List<Reply> replies = together(
+                () -> sendExclusion(player, sessionId, I1, ZIGZAGOON),
+                () -> accuse(player, sessionId, newRequestId(), EEVEE));
+        Reply exclusion = replies.get(0);
+        Reply accusation = replies.get(1);
+
+        assertThat(accusation.status()).isEqualTo(200);
+        assertThat(accusation.json().get("result").asText()).isEqualTo("SUCCESS");
+        if (exclusion.status() == 200) {
+            // 배제가 먼저: 오답 3명이 모두 배제되어 보너스를 받는다
+            assertThat(exclusion.json().get("result").asText()).isEqualTo("SUCCESS");
+            assertThat(accusation.json().get("bonusAwarded").asBoolean()).isTrue();
+            assertThat(sessionRow(sessionId)).containsEntry("score", 110).containsEntry("grade", "S");
+            assertThat(actionCount(sessionId)).isEqualTo(9);
+        } else {
+            // 지목이 먼저: 수사가 끝났으므로 배제는 반영되지 않는다
+            assertThat(exclusion.status()).isEqualTo(409);
+            assertThat(exclusion.json().get("code").asText()).isEqualTo("SESSION_ENDED");
+            assertThat(accusation.json().get("bonusAwarded").asBoolean()).isFalse();
+            assertThat(sessionRow(sessionId)).containsEntry("score", 100).containsEntry("grade", "A");
+            assertThat(actionCount(sessionId)).isEqualTo(8);
+        }
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("T6(지목·배제): 같은 용의자의 배제와 오답 지목이 동시에 오면 하나만 반영된다")
+    void wrongAccusationAndExclusionOfTheSameSuspectAtTheSameTime() throws Exception {
+        User player = newUser("acc_race_same");
+        long sessionId = startSession(player, CASE3);
+        investigate(player, sessionId, newRequestId(), E1);
+
+        List<Reply> replies = together(
+                () -> sendExclusion(player, sessionId, E1, SPEAROW),
+                () -> accuse(player, sessionId, newRequestId(), SPEAROW));
+        Reply exclusion = replies.get(0);
+        Reply accusation = replies.get(1);
+
+        assertThat(replies).allSatisfy(reply -> assertThat(reply.status()).isEqualTo(200));
+        if (exclusion.json().get("result").asText().equals("SUCCESS")) {
+            // 배제가 먼저: 지목은 거절되고 감점과 지목 횟수가 없다
+            assertThat(accusation.json().get("result").asText()).isEqualTo("REJECTED");
+            assertThat(sessionRow(sessionId)).containsEntry("score", 100).containsEntry("accusation_count", 0);
+        } else {
+            // 지목이 먼저: 오답으로 빠진 용의자는 배제할 수 없다
+            assertThat(exclusion.json().get("result").asText()).isEqualTo("REJECTED");
+            assertThat(accusation.json().get("result").asText()).isEqualTo("FAIL");
+            assertThat(sessionRow(sessionId)).containsEntry("score", 70).containsEntry("accusation_count", 1);
+        }
+        assertThat(actionCount(sessionId)).isEqualTo(3);
+    }
+
     private Reply accuse(User player, long sessionId, String requestId, long caseSuspectId) throws Exception {
         return send(player, post("/api/sessions/{sessionId}/accusations", sessionId)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -140,11 +249,15 @@ class AccusationIntegrationTest extends ActionIntegrationSupport {
     }
 
     private void exclude(User player, long sessionId, long clueId, long caseSuspectId) throws Exception {
-        Reply reply = send(player, post("/api/sessions/{sessionId}/exclusions", sessionId)
+        assertThat(sendExclusion(player, sessionId, clueId, caseSuspectId).json().get("result").asText())
+                .isEqualTo("SUCCESS");
+    }
+
+    private Reply sendExclusion(User player, long sessionId, long clueId, long caseSuspectId) throws Exception {
+        return send(player, post("/api/sessions/{sessionId}/exclusions", sessionId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                         "requestId", newRequestId(), "clueId", clueId, "caseSuspectId", caseSuspectId))));
-        assertThat(reply.json().get("result").asText()).isEqualTo("SUCCESS");
     }
 
     private Reply result(User player, long sessionId) throws Exception {
