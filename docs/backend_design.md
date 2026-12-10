@@ -445,12 +445,12 @@ UNIQUE `uk_action_request(request_id)`, `uk_action_dedup(session_id, dedup_key)`
 #### 쿠키·CORS·프록시
 
 - **세션 쿠키:** `prod`의 `server.servlet.session.cookie.secure`는 하드코딩하지 않고 환경 변수 `SESSION_COOKIE_SECURE`로 받습니다. **기본값은 `false`**이고, HTTPS 환경이 생기면 `true`로 켭니다. 프록시 헤더로 HTTPS를 추정하는 데 의존하지 않고 이 설정값을 **명시**합니다. `HttpOnly`, `SameSite=Lax`는 값과 관계없이 적용합니다.
-  - **결정(2026-11-28, D21 일부):** 시연은 **HTTP**로 합니다. 학교 시연 환경에서 HTTPS가 안 될 가능성이 높기 때문입니다. HTTP에서 `Secure`를 켜면 쿠키가 전송되지 않아 로그인이 유지되지 않습니다.
-  - Origin 검사는 유지합니다. 허용 목록에는 `http://서버주소:8080` 같은 http 주소를 넣습니다.
-  - **한계:** HTTP에서는 비밀번호(와 세션 쿠키)가 암호화되지 않고 전송되므로, **시연용 계정에는 실제로 쓰는 비밀번호를 쓰지 않습니다.**
+  - **결정(2026-12-10, D21):** **Railway에 HTTPS로 배포**합니다(`docs/deploy_railway.md`). `SESSION_COOKIE_SECURE=true`이고, 허용 목록에는 `https://` 도메인을 넣습니다. 2026-11-28의 "HTTP 시연" 결정을 대체합니다.
+  - HTTP로 실행할 때(학교 PC 등)는 `Secure`를 `false`로 둡니다. HTTP에서 `Secure`를 켜면 쿠키가 전송되지 않아 로그인이 유지되지 않습니다. 이 경우 비밀번호가 암호화되지 않으므로 실제로 쓰는 비밀번호를 쓰지 않습니다.
 - **검증:** `prod` 프로필로 실제 서버를 띄워 로그인 응답의 `Set-Cookie`를 자동 테스트(T28)하고, 배포 후 브라우저로 한 번 더 확인합니다. MockMvc는 컨테이너의 세션 쿠키를 만들지 않으므로 실제 포트로 테스트합니다.
 - **CORS를 열지 않습니다.**
-- **전달 헤더(`X-Forwarded-*`):** 기본값은 신뢰하지 않음(`server.forward-headers-strategy=none`). 리버스 프록시가 있을 때만 `native`로 바꾸고, `server.tomcat.remoteip.internal-proxies`를 **그 프록시의 IP만** 허용하도록 좁힙니다(Tomcat 기본값은 사설 대역을 넓게 신뢰하므로 그대로 두지 않음). 앱 포트는 프록시에서만 접근할 수 있게 하고(같은 서버면 `127.0.0.1` 바인딩, 아니면 방화벽), 프록시는 클라이언트가 보낸 전달 헤더를 덮어써야 합니다. 신뢰 범위의 실제 값은 배포 장소가 정해지면 적습니다(D21).
+- **전달 헤더(`X-Forwarded-*`):** 기본값은 신뢰하지 않음(`server.forward-headers-strategy=none`). 리버스 프록시가 있을 때만 `native`로 바꾸고, `server.tomcat.remoteip.internal-proxies`를 **그 프록시의 IP만** 허용하도록 좁힙니다(Tomcat 기본값은 사설 대역을 넓게 신뢰하므로 그대로 두지 않음). 앱 포트는 프록시에서만 접근할 수 있게 하고(같은 서버면 `127.0.0.1` 바인딩, 아니면 방화벽), 프록시는 클라이언트가 보낸 전달 헤더를 덮어써야 합니다. 위 규칙은 앱이 전달 헤더를 **써야 할 때**의 조건입니다.
+  - **Railway 배포(2026-12-10):** 프록시 뒤지만 `none`을 유지합니다. Origin 검사는 설정값과만 비교하고, 쿠키 `Secure`는 환경 변수로 켜며, 리다이렉트나 클라이언트 IP에 의존하는 기능이 없습니다. 대신 앱이 요청을 HTTP로 인식하므로 HSTS 헤더는 붙지 않습니다.
 
 ---
 
@@ -1044,11 +1044,10 @@ React 라우트: `/`, `/login`, `/signup`, `/cases`, `/play/{id}`, `/result/{id}
 ### 10.5 실행 환경
 
 - `prod` 프로필: DB 접속 정보와 허용 Origin은 환경 변수, 쿠키 `Secure`는 `SESSION_COOKIE_SECURE`(기본 `false`), 전달 헤더는 5.3 규칙.
-- **시연은 HTTP**입니다(D21 일부 결정, 이유와 한계는 5.3). HTTP에서는 `Secure`를 `false`로 둡니다. HTTPS로 배포할 때만 `true`로 켭니다.
+- **배포는 Railway(HTTPS)** 입니다(D21, 5.3). 루트의 `Dockerfile`로 빌드하고 포트는 `PORT` 환경 변수(기본 8080), 시간대는 `Asia/Seoul`입니다. 절차는 `docs/deploy_railway.md`.
 - 배포 DB에도 SQL 파일을 직접 실행합니다.
 - 서버는 1대로 둡니다(메모리 세션).
-- 배포 장소 `[D21 보류]`: 학교 제공 서버가 있는지 확인하고, 없으면 클라우드 VM을 씁니다.
-- 배포 DB에서는 `02_sample.sql`의 회원·플레이 기록 부분을 실행하지 않고, 시연 계정은 가입 API로 만듭니다 `[D20]`.
+- 배포 DB에는 `01_schema.sql`과 `03_prod_seed.sql`(`02_sample.sql`에서 회원·플레이 기록을 뺀 것)을 실행하고, 시연 계정은 가입 API로 만듭니다 `[D20]`.
 
 ---
 
@@ -1257,7 +1256,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | 4-1 | `/api/me/*` 3개 | 요약·목록·타임라인, 계정 2개로 서로 안 보임, 진행 중 타임라인 409, 페이지 크기 검증, T33-c |
 | 4-2 | 운영 보안 설정 (`prod` Origin 검사, 쿠키) | T27, T28 |
 | 4-3 | 빌드 통합, SPA 처리 | T29~T31 |
-| 4-4 | 배포 | HTTP에서 쿠키 속성(`Secure` 없음)과 로그인 유지, `/play/{id}` 새로고침, `/api` 실호출, CASE 3 완주 |
+| 4-4 | 배포 | HTTPS에서 쿠키 속성(`Secure` 있음)과 로그인 유지, `/play/{id}` 새로고침, `/api` 실호출, CASE 3 완주 |
 
 **진행 상황 (2026-12-05):** 4-1 최소 범위 완료. Java 17에서 `test` 278개와 `integrationTest` 132개가 실패·건너뜀 없이 통과했습니다. `bootRun`(8081)이 정상 시작했고 비로그인 `GET /api/me/summary`는 401이었습니다. 마이페이지 화면은 **사람이 브라우저에서** 확인했다고 전달받았습니다(증빙과 백엔드 로그는 확인하지 않음).
 
@@ -1291,9 +1290,20 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - 허용 목록이 빈 `prod` 서버의 시작 실패 자동 테스트(설정 객체의 단위 테스트와 수동 실행으로 확인).
 - 브라우저에서의 `prod` 확인: 프론트를 서버와 합치는 4-3 이후, 배포(4-4)에서 합니다.
 
+**진행 상황 (2026-12-10):** 4-4 배포 **준비** 완료. 학교 PC(JDK 21, MySQL·Docker 없음)에서 `test` 309개가 실패·건너뜀 없이 통과했고, `npm run build`·`npm run lint`·`build -PwithFrontend`가 통과했습니다. `Dockerfile`과 같은 명령(`build -PwithFrontend -x test`)은 저장소 파일만 복사한 폴더에서도 통과했습니다. **`docker build`, 배포 DB에 SQL 실행, `prod` 서버 기동, `integrationTest`는 확인하지 않았습니다.**
+
+- **구현:** 루트의 `Dockerfile`·`.dockerignore`, `application-prod.yml`의 `server.port: ${PORT:8080}`, `docs/03_prod_seed.sql`, `docs/deploy_railway.md`. Java 코드·API 명세·DB 스키마는 바꾸지 않았습니다.
+- **이유:** 화면과 API를 같은 출처의 jar 하나로 배포합니다. 실행 이미지는 JRE만 담고, 비밀 값은 환경 변수로만 받습니다.
+- **확인:** `03_prod_seed.sql`의 `INSERT` 7개가 `02_sample.sql`의 같은 문장과 글자 단위로 같은 것을 스크립트로 비교했습니다. jar에 화면 파일이 있고 `verifyFrontendBundle`·`verifyBootJar`가 통과했습니다.
+
+**4-4에서 미룬 항목**
+
+- `03_prod_seed.sql`과 `02_sample.sql`의 사건 데이터가 같은지 확인하는 자동 테스트. 지금은 사건 데이터를 고치면 두 파일을 함께 고쳐야 합니다.
+- 컨테이너를 root가 아닌 사용자로 실행, 상태 확인(healthcheck) 설정.
+
 **1-1에서 미룬 항목**
 
-- **4-4 (리버스 프록시가 있을 때만):** `server.forward-headers-strategy=native`와 `internal-proxies` 제한(5.3). 기본값 `none`은 이미 `application.yml`에 있습니다.
+- **4-4 (리버스 프록시가 있을 때만):** `server.forward-headers-strategy=native`와 `internal-proxies` 제한(5.3). 기본값 `none`은 이미 `application.yml`에 있습니다. → Railway에서는 `none`을 유지하기로 했습니다(2026-12-10, 5.3).
 
 **1-2에서 미룬 항목** (단계 4)
 
@@ -1345,9 +1355,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 ### 12.1 미결정
 
-| # | 정할 것 | 선택지 | 기한 |
-|---|---|---|---|
-| **D21** (일부 보류) | HTTP 시연 확정, 장소는 미정 (장소가 정해지면 허용 Origin 주소 확정, 프록시가 있으면 신뢰 IP 확정) | 학교 제공 서버 유무 확인 대기. **없으면 클라우드 VM**(결정됨) | 12/10 전 |
+없습니다. D21(배포 장소)은 2026-12-10에 확정했습니다(12.2).
 
 ### 12.2 확정 (2026-11-28)
 
@@ -1375,7 +1383,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 | D18 | `page` 0 이상, `size` 1~100 | api_spec, mock |
 | D19 | 로컬 MySQL `metamong_case_test` + 전용 계정, 통합 테스트는 별도 태스크 | 9.4 |
 | D20 | 시연 계정은 가입 API로 생성 | 10.5 |
-| D21 (일부) | **HTTP 시연 확정, 장소는 미정.** 이유: 학교 시연 환경에서 HTTPS가 안 될 가능성이 높음. 쿠키 `Secure`는 `SESSION_COOKIE_SECURE`(기본 `false`), `HttpOnly`·`SameSite=Lax`·Origin 검사는 유지 | 5.3, 9.3(T28), 10.5, 11장 |
+| D21 | **Railway에 HTTPS로 배포**(2026-12-10, 이전의 "HTTP 시연" 대체). 쿠키 `Secure`는 `SESSION_COOKIE_SECURE=true`, `HttpOnly`·`SameSite=Lax`·Origin 검사는 유지, 전달 헤더는 신뢰하지 않음 | 5.3, 9.3(T28), 10.5, 11장 |
 | D22 | 추론 자동 생성은 12/4~6 | project_context 9장 |
 | D23 | 사건 한 줄 소개는 project_context 문구 | `02_sample.sql`, mock, `MainPage` |
 | D24 | 현장 이미지 이름은 `case0N_scene.webp` | project_context 9장 |

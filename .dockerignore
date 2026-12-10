@@ -1,0 +1,29 @@
+# 빌드에는 backendWork, frontendWork 만 필요하다
+.git
+.idea
+**/.idea
+**/.vscode
+.claude
+docs
+image
+
+# 빌드 산출물과 내려받은 의존성
+**/node_modules
+**/build
+**/dist
+**/.gradle
+**/out
+**/bin
+
+# 비밀 설정
+**/.env
+**/.env.*
+**/*.local
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
+**/application-local-*
+**/application-secret.*
+**/secrets.yml
+
+**/*.log
