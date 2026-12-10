@@ -126,6 +126,18 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("5번 틀리면 맞는 비밀번호도 잠금 문구의 401")
+    void fiveFailuresLockTheLoginId() throws Exception {
+        signup("locked_user", PASSWORD).andExpect(status().isCreated());
+        for (int i = 0; i < 5; i++) {
+            failedLoginBody("locked_user", "wrong-password");
+        }
+
+        assertThat(failedLoginBody("locked_user", PASSWORD)).isEqualTo("""
+                {"code":"UNAUTHORIZED","message":"로그인에 여러 번 실패했습니다. 5분 뒤 다시 시도해 주세요."}""");
+    }
+
+    @Test
     @DisplayName("UTF-8 72바이트 비밀번호로 가입하고 로그인한다")
     void passwordOf72Bytes() throws Exception {
         String password = "가".repeat(24);

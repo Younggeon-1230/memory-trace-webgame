@@ -4,6 +4,7 @@ import com.metamong.memorytrace.auth.dto.LoginRequest;
 import com.metamong.memorytrace.auth.dto.SignupRequest;
 import com.metamong.memorytrace.auth.dto.UserResponse;
 import com.metamong.memorytrace.auth.service.AuthService;
+import com.metamong.memorytrace.auth.service.LoginAttemptLimiter;
 import com.metamong.memorytrace.auth.service.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,6 +37,7 @@ public class AuthController {
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     /** 세션이 이미 있을 때만 세션 ID를 바꾼다 (세션 고정 공격 방어). */
     private final SessionAuthenticationStrategy sessionStrategy = new ChangeSessionIdAuthenticationStrategy();
@@ -46,12 +48,14 @@ public class AuthController {
         return authService.signup(request);
     }
 
-    /** 인증 실패의 예외는 GlobalExceptionHandler가 401로 바꾼다. */
+    /** 인증 실패의 예외는 GlobalExceptionHandler가 401로 바꾼다. 실패가 반복된 아이디는 확인 전에 막는다. */
     @PostMapping("/login")
     public UserResponse login(@Valid @RequestBody LoginRequest body,
                               HttpServletRequest request, HttpServletResponse response) {
+        loginAttemptLimiter.acquire(body.loginId());
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(body.loginId(), body.password()));
+        loginAttemptLimiter.reset(body.loginId());
 
         sessionStrategy.onAuthentication(authentication, request, response);
         SecurityContext context = SecurityContextHolder.createEmptyContext();

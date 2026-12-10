@@ -16,6 +16,7 @@ import com.metamong.memorytrace.auth.dto.SignupRequest;
 import com.metamong.memorytrace.auth.dto.UserResponse;
 import com.metamong.memorytrace.auth.entity.Role;
 import com.metamong.memorytrace.auth.service.AuthService;
+import com.metamong.memorytrace.auth.service.LoginAttemptLimiter;
 import com.metamong.memorytrace.common.config.SecurityConfig;
 import com.metamong.memorytrace.common.security.JsonAccessDeniedHandler;
 import com.metamong.memorytrace.common.security.JsonAuthenticationEntryPoint;
@@ -63,6 +64,8 @@ class AuthRequestValidationTest {
     private AuthenticationManager authenticationManager;
     @MockitoBean
     private SecurityContextRepository securityContextRepository;
+    @MockitoBean
+    private LoginAttemptLimiter loginAttemptLimiter;
 
     static Stream<Arguments> invalidSignups() {
         return Stream.of(

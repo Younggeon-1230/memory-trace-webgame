@@ -1349,6 +1349,18 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 - **기존 DB 적용:** `backendWork/db/add_pokedex_text.sql`을 한 번 실행합니다. 개발 DB에는 2026-12-07에 실행해 `pokemon_trait` 12행(판정 특징 1행)과 도감 설명이 없는 용의자 0명을 확인했고, 재시작 때 CASE 1~3이 `PASS`였습니다.
 - **남은 항목:** `docs/03_prod_seed.sql`은 이 저장소에 없어 반영하지 않았습니다. 배포 브랜치를 합칠 때 같은 행을 넣습니다. mock의 CASE 1·2 클릭 좌표는 여전히 예전 값입니다.
 
+**로그인 잠금 (2026-12-10, 브랜치 `feat/login-lock`):** 같은 아이디로 5번 연속 실패하면 5분 동안 로그인을 막습니다 (`docs/api_spec.md` 1장).
+
+- **구현:** `auth/service/LoginAttemptLimiter`, `common/error/LoginLockedException`(기존 `UNAUTHORIZED` 코드), `AuthController.login`의 확인·초기화. DB 스키마·오류 코드·프론트는 바꾸지 않았습니다.
+- **이유:** 공개 배포에서 비밀번호를 계속 대입하는 것을 막습니다. DB 변경 없이 메모리에 두고, 비밀번호를 확인하기 전에 시도를 세어 동시 요청도 5번까지만 확인합니다. 계정 존재 여부가 드러나지 않게 없는 아이디도 잠급니다. 아이디를 아는 사람이 남의 계정을 잠글 수 있고, 재시작하면 잠금이 풀립니다.
+- **확인:** `test` 315개가 실패·건너뜀 없이 통과했습니다(`LoginAttemptLimiterTest` 6개 포함). **`AuthFlowIntegrationTest.fiveFailuresLockTheLoginId`를 포함한 `integrationTest`는 실행하지 않았습니다.**
+
+**로그인 잠금에서 미룬 항목**
+
+- 브라우저 임시 서버(mock)의 같은 잠금.
+- 회원가입 요청 제한.
+- IP 기준 제한. `forward-headers-strategy=none`이라 Railway에서는 접속자의 IP를 구분할 수 없습니다.
+
 ---
 
 ## 12. 결정 항목
