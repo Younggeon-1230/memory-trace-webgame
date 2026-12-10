@@ -1353,7 +1353,7 @@ D1, D7, D19, D26, D28, D29는 확정되었습니다. **단계 1은 단계 0의 �
 
 - **구현:** `auth/service/LoginAttemptLimiter`, `common/error/LoginLockedException`(기존 `UNAUTHORIZED` 코드), `AuthController.login`의 확인·초기화. DB 스키마·오류 코드·프론트는 바꾸지 않았습니다.
 - **이유:** 공개 배포에서 비밀번호를 계속 대입하는 것을 막습니다. DB 변경 없이 메모리에 두고, 비밀번호를 확인하기 전에 시도를 세어 동시 요청도 5번까지만 확인합니다. 계정 존재 여부가 드러나지 않게 없는 아이디도 잠급니다. 아이디를 아는 사람이 남의 계정을 잠글 수 있고, 재시작하면 잠금이 풀립니다.
-- **확인:** `test` 315개가 실패·건너뜀 없이 통과했습니다(`LoginAttemptLimiterTest` 6개 포함). **`AuthFlowIntegrationTest.fiveFailuresLockTheLoginId`를 포함한 `integrationTest`는 실행하지 않았습니다.**
+- **확인:** `test` 315개가 실패·건너뜀 없이 통과했습니다(`LoginAttemptLimiterTest` 6개 포함). `AuthFlowIntegrationTest.fiveFailuresLockTheLoginId`를 포함한 `integrationTest` 153개가 통과했다고 전달받았습니다.
 
 **로그인 잠금에서 미룬 항목**
 
