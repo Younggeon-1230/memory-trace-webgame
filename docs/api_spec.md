@@ -193,7 +193,7 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
   ],
   "suspects": [
     {
-      "caseSuspectId": 9,
+      "caseSuspectId": 12,
       "pokemonId": 21, "nameKo": "깨비참", "spritePath": "/sprites/21.png",
       "heightM": 0.3, "weightKg": 2.0,
       "types": ["normal", "flying"], "color": "brown", "shape": "wings",
@@ -231,14 +231,14 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 ### `POST /api/sessions/{sessionId}/investigations` — 현장 조사
 
 ```json
-// 요청
-{ "requestId": "8f1c…", "clueId": 22 }
-// 200 응답
+// 요청 (단서 21을 이미 수집한 상태)
+{ "requestId": "8f1c…", "clueId": 23 }
+// 200 응답 (추론이 함께 생긴 경우. 없으면 message는 "새 단서를 수첩에 기록했습니다.", inferredClueIds는 [])
 {
   "result": "SUCCESS",
   "scoreDelta": 0,
-  "message": "새 단서를 수첩에 기록했습니다.",
-  "newClueIds": [22],
+  "message": "단서를 기록했습니다. 모은 단서에서 새로운 추론이 떠올랐습니다!",
+  "newClueIds": [23],
   "inferredClueIds": [25],
   "state": { "…": "GameState" }
 }
@@ -258,13 +258,13 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 // 200 응답 (성공)
 {
   "result": "SUCCESS", "scoreDelta": 0,
-  "message": "지그제구리는 이 증거와 모순됩니다. 배제했습니다.",
+  "message": "지그제구리은(는) 이 증거와 모순됩니다. 용의선상에서 배제했습니다.",
   "state": { "…": "GameState" }
 }
 // 200 응답 (실패)
 {
   "result": "FAIL", "scoreDelta": -10,
-  "message": "이 증거로는 지그제구리를 배제할 수 없습니다.",
+  "message": "이 증거로는 지그제구리을(를) 배제할 수 없습니다.",
   "rebuttalText": "압흔이 겹쳤는지 확인하지 않은 깊이로는 판단할 수 없네.",
   "state": { "…": "GameState" }
 }
@@ -282,11 +282,11 @@ REJECTED는 오류가 아니라 **200 응답 + `result: "REJECTED"`** 로 돌려
 
 ```json
 // 요청
-{ "requestId": "c04d…", "caseSuspectId": 12 }
+{ "requestId": "c04d…", "caseSuspectId": 9 }
 // 200 응답 (정답)
 {
   "result": "SUCCESS", "scoreDelta": 10,
-  "message": "메타몽이 변신했던 모습은 이브이였습니다.",
+  "message": "메타몽이 변신했던 모습은 이브이였습니다!",
   "bonusAwarded": true,
   "state": { "…": "GameState, status = SOLVED" }
 }
@@ -314,7 +314,7 @@ IN_PROGRESS면 `409 SESSION_ENDED`가 아니라 `409 SESSION_IN_PROGRESS` **[확
   "answer": { "pokemonId": 133, "nameKo": "이브이", "spritePath": "/sprites/133.png" },
   "truthText": "…", "motiveText": "…", "twistText": "…",
   "exclusions": [
-    { "caseSuspectId": 9, "nameKo": "깨비참", "status": "EXCLUDED_BY_EVIDENCE", "basisClueName": "네 발 보행 흔적" }
+    { "caseSuspectId": 12, "nameKo": "깨비참", "status": "EXCLUDED_BY_EVIDENCE", "basisClueName": "네 발 보행 흔적" }
   ],
   "startedAt": "…", "endedAt": "…"
 }
