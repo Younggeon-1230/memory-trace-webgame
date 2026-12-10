@@ -23,7 +23,7 @@
   - 같은 `requestId`가 다시 오면 처리하지 않고 저장된 결과를 그대로 반환 (네트워크 재전송 대비)
 - CSRF **[확정]**: 토큰을 쓰지 않는다. 개발 프로필은 검사하지 않는다. 운영 프로필은 같은 출처 배포를 전제로 `SameSite=Lax` 쿠키를 쓰고, 상태 변경 요청(`POST`·`PUT`·`PATCH`·`DELETE`)의 `Origin`이 없거나 허용 목록과 다르면 `403 FORBIDDEN`
 - **공개 중인 사건** = `is_enabled = TRUE`이고 `validation_status = 'VALID'` **[확정]**
-- 값이 없는 필드는 `null`로 보낸다. 예외: 행동 응답의 `rebuttalText`, `newClueIds`, `inferredClueIds`, `bonusAwarded`는 해당 없으면 생략 **[확정]**
+- 값이 없는 필드는 `null`로 보낸다. 예외: 행동 응답의 `rebuttalText`, `newClueIds`, `inferredClueIds`, `bonusAwarded`는 해당 없으면 생략하고, 용의자의 `suspicionText`와 사건 목록의 `subtitle`은 값이 없으면 빈 문자열 `""`로 보낸다 **[확정]**
 - 날짜·시각은 `yyyy-MM-dd'T'HH:mm:ss` (Asia/Seoul, 타임존·소수 초 없음) **[확정]**
 
 ### requestId 규칙 **[확정]**
