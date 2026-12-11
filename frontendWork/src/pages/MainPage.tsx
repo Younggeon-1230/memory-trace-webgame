@@ -19,8 +19,9 @@ export default function MainPage() {
   return (
     <main>
       <section className="hero-section" id="top">
+        <div className="hero-backdrop" aria-hidden="true" />
         <div className="hero-copy">
-          <p className="eyebrow"><span /> 오박사와 메타몽의 사라진 기억</p>
+          <p className="eyebrow hero-eyebrow"><span /> 오박사와 메타몽의 사라진 기억</p>
           <h1>사라진 기억의<br /><em>흔적을 추적하라</em></h1>
           <p className="hero-description">
             오박사의 연구소에서 사건이 벌어졌고, 그날 밤 현장에 있던 포켓몬은 변신한 메타몽뿐입니다.
